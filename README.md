@@ -1,8 +1,8 @@
-# Web Service Project
+# CineCritique
 
 ## 1. Project Title & Description
 
-**Web Service Project** is a web-based service designed to provide users with a simple and reliable way to interact with and manage application data through a RESTful API. The project aims to solve the problem of efficiently storing, retrieving, and managing information by providing a centralized backend service connected to a relational database. The service is designed with maintainability, scalability, and ease of use in mind.
+**CineCritique** is a web-based service designed to provide users with a simple and reliable way to interact with and manage application data through a RESTful API. The project aims to solve the problem of efficiently storing, retrieving, and managing information by providing a centralized backend service connected to a relational database. The service is designed with maintainability, scalability, and ease of use in mind.
 
 ## 2. Team Members
 
