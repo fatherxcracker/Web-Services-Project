@@ -2,7 +2,9 @@
 
 ## 1. Project Title & Description
 
-**CineCritique** is a web-based service designed to provide users with a simple and reliable way to interact with and manage application data through a RESTful API. The project aims to solve the problem of efficiently storing, retrieving, and managing information by providing a centralized backend service connected to a relational database. The service is designed with maintainability, scalability, and ease of use in mind.
+**CineCritique** is a web-based movie platform inspired by services such as IMDb, designed to give users an interactive way to discover, rate, and discuss movies. Users will be able to create accounts, write and rate movie reviews, create and manage personal watchlists, and explore information about different films.
+
+The platform will also include a user progression system where users can gain privileges and unlock additional features as they become more active, particularly by contributing reviews and ratings. The project aims to create an engaging community-driven experience while providing a reliable and centralized system for storing and managing movie and user information. The backend will be connected to a relational database and designed with maintainability, scalability, and ease of use in mind.
 
 ## 2. Team Members
 
