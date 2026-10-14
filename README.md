@@ -101,6 +101,40 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 
 Build 1 checks, the relational model and the Build 2/3 tasks are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md).
 
+## Testing
+
+With `composer start` running, open each URL. To see the status code, press **F12**, open the **Network** tab and refresh.
+
+| Check | URL | Expected | Status |
+|---|---|---|---|
+| Existing movie | http://localhost:8080/v1/movies/1 | Star Wars | 200 |
+| Missing movie | http://localhost:8080/v1/movies/9999 | `"Movie with id 9999 not found"` | 404 |
+| Movie list | http://localhost:8080/v1/movies | 11 movies, `"count":11` | 200 |
+
+### Empty list
+
+This checks that the list returns **200** with an empty list (not a 404) when there are no movies. It uses a separate, empty database, so the real movies are not touched.
+
+1. **Create the empty database.** In phpMyAdmin, stay on the server home page (no database selected), click **Import**, choose `Database/empty_fixture.sql` and click **Import**. A database called `cinecritique_test` appears.
+2. **Start a second server that uses it.** Keep `composer start` running and open a second terminal in the project folder:
+
+   PowerShell:
+   ```powershell
+   $env:DB_NAME="cinecritique_test"; php -S localhost:8081 -t public
+   ```
+
+   Command Prompt:
+   ```bat
+   set DB_NAME=cinecritique_test
+   php -S localhost:8081 -t public
+   ```
+
+3. **Check it.** Open http://localhost:8081/v1/movies. Expected: `{"data":[],"count":0}` with status **200**.
+4. **Clean up.**
+   - Press **Ctrl+C** in the second terminal.
+   - In phpMyAdmin, click `cinecritique_test`, go to **Operations** and click **Drop the database**.
+   - Open http://localhost:8080/v1/movies. It should still show `"count":11`, which shows the real database was not changed.
+
 ## API
 
 The service provides RESTful endpoints that allow clients to interact with the application's data.
