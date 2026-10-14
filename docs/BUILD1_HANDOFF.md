@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Build SHA** | `________` ← fill in after commit (`git rev-parse --short HEAD`) |
+| **Build SHA** | `72d98c5` |
 | **Repository** | https://github.com/Superdev514/Web-Services-Project |
 | **Stack** | PHP 8.1+ (tested on 8.3, team runs 8.5), Slim 4, MariaDB, Bootstrap 5 (CDN), plain JavaScript |
 | **Owners** | James Luciano (API: routing, controller, repository) · Deven Shah-Phan (schema, seed data, pages) |
