@@ -1,0 +1,33 @@
+/* CSS styling along with bootstrap framework thats imported */
+:root {
+    --cc-red: #d62839;
+    --cc-red-dark: #a91d2c;
+    --cc-red-light: #ff6b78;
+}
+
+body { background: #0a0a0a; color: #e6e6e6; }
+
+.navbar { background: #000; border-bottom: 3px solid var(--cc-red); }
+
+.navbar .nav-link.active { color: var(--cc-red-light) !important; }
+
+.brand-badge {
+    background: var(--cc-red); color: #fff; font-weight: 900;
+    padding: 2px 8px; border-radius: 4px; letter-spacing: -0.5px;
+}
+
+.text-cc { color: var(--cc-red) !important; }
+
+.btn-cc { background: var(--cc-red); color: #fff; font-weight: 600; border: 0; }
+
+.btn-cc:hover, .btn-cc:focus { background: var(--cc-red-dark); color: #fff; }
+
+.form-control:focus { border-color: var(--cc-red); box-shadow: 0 0 0 .2rem rgba(214, 40, 57, .35); }
+
+.table-dark { --bs-table-bg: #141414; --bs-table-hover-bg: #1f1f1f; }
+
+.card { background: #141414 !important; border-color: #333 !important; border-left: 4px solid var(--cc-red) !important; }
+
+a.movie-link { color: var(--cc-red-light); text-decoration: none; }
+
+a.movie-link:hover { color: #fff; text-decoration: underline; }

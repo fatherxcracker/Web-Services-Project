@@ -1,0 +1,285 @@
+openapi: 3.0.3
+info:
+  title: CineCritique API
+  version: 1.0.0-build1
+  license:
+    name: Educational use only
+    url: https://github.com/Superdev514/Web-Services-Project
+  description: |
+    Movie discovery, rating and review service.
+
+    **Build 1 status**
+    - IMPLEMENTED: `GET /v1/movies`, `GET /v1/movies/{id}` (read from MariaDB).
+    - PLANNED: every operation tagged **Planned** below. They are documented for
+      design only. They are **not routed** in the service and currently return 404.
+# Build 1 endpoints are public as theres no authentication which only comes in Build 3.
+security: []
+servers:
+  - url: http://localhost:8080
+    description: Local development server (php -S)
+tags:
+  - name: Movies
+    description: Implemented in Build 1
+  - name: Planned
+    description: Designed but NOT implemented yet (Build 2/3)
+
+paths:
+  /v1/movies:
+    get:
+      tags: [Movies]
+      operationId: listMovies
+      summary: List all movies and series
+      description: |
+        Returns every movie/series in the database, ordered by id.
+        A valid request with no rows returns **200** with an empty `data` array,
+        never 404. No filtering, sorting or pagination in Build 1.
+      responses:
+        '200':
+          description: The list of movies (may be empty)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovieList'
+              examples:
+                populated:
+                  summary: Seeded database (first 2 of 11 shown)
+                  value:
+                    data:
+                      - id: 1
+                        type: movie
+                        title: Star Wars
+                        releaseYear: 1977
+                        runtimeMinutes: 121
+                        genre: Sci-Fi
+                        synopsis: A farm boy joins a smuggler, a princess and an old Jedi to take on the Empire and its planet-destroying battle station.
+                        posterUrl: null
+                        averageRating: 8.5
+                        reviewCount: 2
+                      - id: 2
+                        type: movie
+                        title: Goodfellas
+                        releaseYear: 1990
+                        runtimeMinutes: 145
+                        genre: Crime
+                        synopsis: Henry Hill's rise and fall over three decades inside a New York mob family.
+                        posterUrl: null
+                        averageRating: 9.5
+                        reviewCount: 2
+                    count: 2
+                empty:
+                  summary: Database with no movies
+                  value:
+                    data: []
+                    count: 0
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    post:
+      tags: [Planned]
+      operationId: createMovie
+      summary: '[PLANNED - Build 3] Add a movie (admin/high-level users only)'
+      responses:
+        '201':
+          description: Planned - not implemented
+
+  /v1/movies/{id}:
+    get:
+      tags: [Movies]
+      operationId: getMovie
+      summary: Get one movie or series by id
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      responses:
+        '200':
+          description: The movie exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Movie'
+              example:
+                id: 1
+                type: movie
+                title: Star Wars
+                releaseYear: 1977
+                runtimeMinutes: 121
+                genre: Sci-Fi
+                synopsis: A farm boy joins a smuggler, a princess and an old Jedi to take on the Empire and its planet-destroying battle station.
+                posterUrl: null
+                averageRating: 8.5
+                reviewCount: 2
+        '404':
+          description: No movie with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  message: Movie with id 9999 not found
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/movies/{id}/reviews:
+    get:
+      tags: [Planned]
+      operationId: listMovieReviews
+      summary: '[PLANNED - Build 2] List reviews for a movie'
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      responses:
+        '200':
+          description: Planned - not implemented
+    post:
+      tags: [Planned]
+      operationId: createReview
+      summary: '[PLANNED - Build 3] Write and rate a review (requires login)'
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      responses:
+        '201':
+          description: Planned - not implemented
+
+  /v1/users/{userId}/watchlist:
+    get:
+      tags: [Planned]
+      operationId: getWatchlist
+      summary: "[PLANNED - Build 2] Get a user's watchlist"
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Planned - not implemented
+    post:
+      tags: [Planned]
+      operationId: addToWatchlist
+      summary: '[PLANNED - Build 3] Add a movie to the watchlist'
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '201':
+          description: Planned - not implemented
+
+  /v1/auth/register:
+    post:
+      tags: [Planned]
+      operationId: register
+      summary: '[PLANNED - Build 3] Create an account'
+      responses:
+        '201':
+          description: Planned - not implemented
+
+  /v1/auth/login:
+    post:
+      tags: [Planned]
+      operationId: login
+      summary: '[PLANNED - Build 3] Log in and receive a token'
+      responses:
+        '200':
+          description: Planned - not implemented
+
+components:
+  parameters:
+    MovieId:
+      name: id
+      in: path
+      required: true
+      description: Numeric movie id (movies.movie_id)
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    ServerError:
+      description: Unexpected server or database error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              status: 500
+              message: Internal server error
+
+  schemas:
+    Movie:
+      type: object
+      required: [id, type, title, releaseYear, runtimeMinutes, genre, synopsis, posterUrl, averageRating, reviewCount]
+      properties:
+        id:
+          type: integer
+          example: 1
+        type:
+          type: string
+          enum: [movie, series]
+        title:
+          type: string
+          example: Star Wars
+        releaseYear:
+          type: integer
+          nullable: true
+          example: 1977
+        runtimeMinutes:
+          type: integer
+          nullable: true
+          description: Total runtime for movies, typical episode length for series
+          example: 121
+        genre:
+          type: string
+          nullable: true
+          example: Sci-Fi
+        synopsis:
+          type: string
+          nullable: true
+        posterUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Filled by the Build 2 TMDB import; null for seed data
+        averageRating:
+          type: number
+          nullable: true
+          minimum: 1
+          maximum: 10
+          description: Average of review ratings (1-10), null if no reviews
+          example: 8.5
+        reviewCount:
+          type: integer
+          minimum: 0
+          example: 2
+
+    MovieList:
+      type: object
+      required: [data, count]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Movie'
+        count:
+          type: integer
+          minimum: 0
+          description: Number of items in data
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [status, message]
+          properties:
+            status:
+              type: integer
+              example: 404
+            message:
+              type: string
+              example: Movie with id 9999 not found

@@ -22,8 +22,9 @@ The platform will also include a user progression system where users can gain pr
 - **HTML5** — Web page structure
 - **CSS3** — Styling and layout
 - **JavaScript** — Client-side functionality and API integration
-- **Apache / Nginx** — Web server
-- **Docker** — Application containerization
+- **Slim 4 + Composer** — PHP micro-framework (routing, PSR-7) and dependency manager
+- **Bootstrap 5** — Basic page styling (CDN)
+- **PHP built-in server / Apache (WAMPoon)** — Web server
 - **Git** — Version control
 - **GitHub** — Source code hosting and collaboration
 - **OpenAPI** — API specification and documentation
@@ -49,16 +50,25 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 
 ```
 .
+├── Database/
+│   ├── config.example.php   # copy to config.local.php (git-ignored)
+│   ├── config.local.php     # your local DB credentials
+│   ├── db.php               # PDO connection (db_connect)
+│   ├── schema.sql           # tables, keys, relationships
+│   ├── seed.sql             # seed data (real movies, sample reviews)
+│   └── empty_fixture.sql    # empty test database for the empty-list check
 ├── docs/
-│   └── openapi.yaml
+│   ├── openapi.yaml         # API specification
+│   └── BUILD1_HANDOFF.md    # Build 1 checks, endpoint status, next tasks
+├── public/                  # web root
+│   ├── index.php            # Slim entry point + routes
+│   ├── movies.html          # movie list page
+│   ├── movie.html           # single movie page
+│   └── assets/              # app.js, app.css
 ├── src/
-│   └── ...
-├── public/
-│   └── ...
-├── tests/
-│   └── ...
-├── .gitignore
-├── Dockerfile
+│   ├── Controllers/MovieController.php
+│   └── Repositories/MovieRepository.php
+├── composer.json
 └── README.md
 ```
 
@@ -66,35 +76,30 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 
 ### Prerequisites
 
-- PHP
-- MariaDB
+- PHP 8.1+ with `pdo_mysql` enabled
+- Composer
+- MariaDB (e.g. via WAMPoon)
 - Git
-- Docker
 
-### Installation
+### Running the project
 
-1. Clone the repository:
+1. **Set up the database (first time only).** Start MariaDB in WAMPoon, open phpMyAdmin, and use **Import** to load `Database/schema.sql`, then `Database/seed.sql`.
+2. **Install and start:**
 
-   ```bash
-   git clone <repository-url>
-   cd <project-directory>
-   ```
-
-2. Install dependencies if applicable:
-
-   ```bash
+   ```bat
    composer install
+   composer start
    ```
 
-3. Configure the MariaDB database connection using the project's environment configuration.
+3. Open http://localhost:8080/movies.html.
 
-4. If using Docker, start the development environment with:
+| Endpoint | Status |
+|---|---|
+| `GET /v1/movies` | Implemented (Build 1) |
+| `GET /v1/movies/{id}` | Implemented (Build 1) |
+| Reviews, watchlists, auth | Planned. See [docs/openapi.yaml](docs/openapi.yaml) |
 
-   ```bash
-   docker compose up --build
-   ```
-
-The API can then be accessed through the configured local server address.
+Build 1 checks, the relational model and the Build 2/3 tasks are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md).
 
 ## API
 

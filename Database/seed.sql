@@ -1,0 +1,54 @@
+USE cinecritique;
+
+DELETE FROM watchlist_items;
+DELETE FROM reviews;
+DELETE FROM movies;
+DELETE FROM users;
+
+INSERT INTO users (user_id, username, email, password_hash, level) VALUES
+(1, 'reelrita',   'rita@example.com',   'placeholder', 3),
+(2, 'popcornpat', 'pat@example.com',    'placeholder', 1),
+(3, 'cinesam',    'sam@example.com',    'placeholder', 2);
+
+INSERT INTO movies (movie_id, type, title, release_year, runtime_minutes, genre, synopsis) VALUES
+(1,  'movie',  'Star Wars',          1977, 121, 'Sci-Fi',
+    'A farm boy joins a smuggler, a princess and an old Jedi to take on the Empire and its planet-destroying battle station.'),
+(2,  'movie',  'Goodfellas',         1990, 145, 'Crime',
+    'Henry Hill''s rise and fall over three decades inside a New York mob family.'),
+(3,  'movie',  'The Departed',       2006, 151, 'Crime',
+    'In Boston, an undercover cop inside the mob and a mob mole inside the police race to expose each other.'),
+(4,  'movie',  'American History X', 1998, 119, 'Drama',
+    'A former neo-Nazi leaves prison determined to keep his younger brother from following the same path.'),
+(5,  'movie',  'The Godfather',      1972, 175, 'Crime',
+    'The aging head of a crime family hands control to his reluctant youngest son.'),
+(6,  'movie',  'Gladiator',          2000, 155, 'Action',
+    'A betrayed Roman general is sold into slavery and fights his way through the arena to face the emperor.'),
+(7,  'movie',  'Good Time',          2017, 101, 'Thriller',
+    'After a bank robbery goes wrong, a small-time crook spends one frantic night in New York trying to free his brother.'),
+(8,  'movie',  'Happy Gilmore',      1996,  92, 'Comedy',
+    'A hot-tempered failed hockey player joins the pro golf tour to save his grandmother''s house.'),
+(9,  'movie',  'Grown Ups',          2010, 102, 'Comedy',
+    'Five childhood friends and their families reunite for a Fourth of July weekend at a lake house.'),
+(10, 'series', 'Breaking Bad',       2008,  47, 'Crime',
+    'A high school chemistry teacher with a terminal diagnosis starts making meth to provide for his family.'),
+(11, 'series', 'The Sopranos',       1999,  55, 'Crime',
+    'A New Jersey mob boss tries to balance his family, his crew and his therapy sessions.');
+
+INSERT INTO reviews (movie_id, user_id, rating, body) VALUES
+(1,  1, 9,  'Still holds up. The trench run is perfect.'),
+(1,  2, 8,  'Classic adventure, great score.'),
+(2,  1, 10, 'Best mob movie ever made.'),
+(2,  3, 9,  'The Copacabana shot alone is worth it.'),
+(3,  2, 9,  'Twist after twist, great cast.'),
+(4,  3, 9,  'Hard to watch but powerful.'),
+(5,  1, 10, 'A masterpiece.'),
+(5,  2, 10, 'Every scene is iconic.'),
+(5,  3, 9,  'Slow start, unforgettable ending.'),
+(6,  2, 8,  'Are you not entertained? I was.'),
+(8,  2, 8,  'Endlessly quotable.'),
+(8,  3, 7,  'Dumb fun in the best way.'),
+(9,  3, 6,  'Not great, but a fun watch with friends.'),
+(10, 1, 10, 'Perfect from start to finish.');
+
+INSERT INTO watchlist_items (user_id, movie_id) VALUES
+(1, 7), (2, 11), (3, 1), (3, 10);
