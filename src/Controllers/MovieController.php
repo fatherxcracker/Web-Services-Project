@@ -8,7 +8,8 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
 class MovieController
-{
+{   
+    // constructor property promotion (passed through index.php)
     public function __construct(private MovieRepository $movies)
     {
     }
