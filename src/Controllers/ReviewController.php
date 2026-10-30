@@ -127,6 +127,48 @@ class ReviewController
             ->withHeader('Location', "/v1/reviews/$id");
     }
 
+    // PUT /v1/reviews/{id}   body: {"rating":9,"body":"..."}
+    // Replaces the rating and body. The movie and the author cannot be changed.
+    public function update(Request $request, Response $response, array $args): Response
+    {
+        $id = (int) $args['id'];
+
+        // 1. 404 if the review does not exist
+        if ($this->reviews->findById($id) === null) {
+            return $this->error($response, 404, "Review with id $id not found");
+        }
+
+        // 2. Malformed or non-object JSON -> 400
+        $input = json_decode((string) $request->getBody(), true);
+        if (!is_array($input)) {
+            return $this->error($response, 400, 'Request body must be a valid JSON object');
+        }
+
+        // 3. Validate every field and collect ALL errors -> 422
+        $errors = [];
+
+        $rating = $input['rating'] ?? null;
+        if (!is_int($rating) || $rating < 1 || $rating > 10) {
+            $errors['rating'] = 'is required and must be a whole number from 1 to 10';
+        }
+
+        $body = $input['body'] ?? null;
+        if (!is_string($body) || trim($body) === '') {
+            $errors['body'] = 'is required and must be a non-empty string';
+        } elseif (mb_strlen($body) > self::MAX_BODY_LENGTH) {
+            $errors['body'] = 'must be at most ' . self::MAX_BODY_LENGTH . ' characters';
+        }
+
+        if ($errors) {
+            return $this->error($response, 422, 'Validation failed', $errors);
+        }
+
+        // 4. Update, then return the updated review
+        $this->reviews->update($id, $rating, trim($body));
+
+        return $this->json($response, $this->reviews->findById($id));
+    }
+
     // GET /v1/reviews/{id}  (target of the Location header)
     public function show(Request $request, Response $response, array $args): Response
     {

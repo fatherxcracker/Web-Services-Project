@@ -155,6 +155,22 @@ class ReviewRepository {
     }
 
 
+    //update rating and body of a review
+    public function update(int $id, int $rating, string $body): void {
+
+        $stmt = $this->db()->prepare(
+            'UPDATE reviews SET rating = :rating, body = :body WHERE review_id = :id'
+        );
+
+        $stmt->execute([
+            'rating' => $rating,
+            'body'   => $body,
+            'id'     => $id,
+        ]);
+
+    }
+
+
     
 
 }

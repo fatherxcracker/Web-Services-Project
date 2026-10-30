@@ -303,6 +303,77 @@ paths:
         '500':
           $ref: '#/components/responses/ServerError'
 
+    put:
+      tags: [Reviews]
+      operationId: updateReview
+      summary: Replace a review's rating and body
+      description: |
+        Replaces `rating` and `body`. The movie and the author of a review cannot be
+        changed. Both fields are required. All field errors are reported together in one 422.
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          description: Numeric review id (reviews.review_id)
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewUpdate'
+            example:
+              rating: 9
+              body: Even better on a second watch.
+      responses:
+        '200':
+          description: The updated review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '400':
+          description: Body is not valid JSON (or not a JSON object)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 400
+                  message: Request body must be a valid JSON object
+        '404':
+          description: No review with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  message: Review with id 9999 not found
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: One or more fields are invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 422
+                  message: Validation failed
+                  details:
+                    rating: is required and must be a whole number from 1 to 10
+        '500':
+          $ref: '#/components/responses/ServerError'
+
   /v1/users/{userId}/watchlist:
     get:
       tags: [Planned]
@@ -520,6 +591,19 @@ components:
           type: integer
           minimum: 1
           description: Author of the review (replaced by the logged-in user in Build 3)
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+        body:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    ReviewUpdate:
+      type: object
+      required: [rating, body]
+      properties:
         rating:
           type: integer
           minimum: 1

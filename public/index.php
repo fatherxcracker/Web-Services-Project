@@ -52,5 +52,6 @@ $app->get('/v1/movies/{id:[0-9]+}', [$controller, 'show']);
 $app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);
 $app->post('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'create']);
 $app->get('/v1/reviews/{id:[0-9]+}', [$reviews, 'show']);
+$app->put('/v1/reviews/{id:[0-9]+}', [$reviews, 'update']);
 
 $app->run();
