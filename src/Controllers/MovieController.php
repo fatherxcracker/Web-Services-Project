@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Errors\ApiException;
 use App\Repositories\MovieRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -28,16 +29,15 @@ class MovieController
         $movie = $this->movies->findById($id);
 
         if ($movie === null) {
-            return $this->json($response, [
-                'error' => ['status' => 404, 'message' => "Movie with id {$id} not found"],
-            ], 404);
+            // the ErrorHandler turns this into the standard JSON 404
+            throw ApiException::notFound("Movie with id {$id} not found");
         }
         return $this->json($response, $movie);
     }
 
     private function json(Response $response, array $payload, int $status = 200): Response
     {
-        $response->getBody()->write(json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $response->getBody()->write(json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
         return $response->withHeader('Content-Type', 'application/json')->withStatus($status);
     }
 }
