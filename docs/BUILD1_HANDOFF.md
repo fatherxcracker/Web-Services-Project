@@ -58,12 +58,14 @@ Requirement: the PHP CLI needs `pdo_mysql` enabled. Check with `php -m | findstr
 
 | GET | `/v1/movies/{id}/reviews` | Reviews for a movie | Planned (Build 2) | ----- (done for lab 6 part 4)
 
-| GET | `/v1/users/{userId}/watchlist` | A user's watchlist | Planned (Build 2) |
+| GET | `/v1/users/{userId}/watchlist` | A user's watchlist | Planned (Build 2) | ----- (done for lab 6 part 4)
+
 | POST | `/v1/movies` | Add a movie (high-level users) | Planned (Build 3) |
 
 | POST | `/v1/movies/{id}/reviews` | Write and rate a review | Planned (Build 3) | ----- (done for lab 6 part 4)
 
-| POST | `/v1/users/{userId}/watchlist` | Add to watchlist | Planned (Build 3) |
+| POST | `/v1/users/{userId}/watchlist` | Add to watchlist | Planned (Build 3) | ----- (done for lab 6 part 4)
+
 | POST | `/v1/auth/register` | Create account | Planned (Build 3) |
 | POST | `/v1/auth/login` | Log in | Planned (Build 3) |
 
