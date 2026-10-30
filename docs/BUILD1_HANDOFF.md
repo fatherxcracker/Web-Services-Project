@@ -69,6 +69,9 @@ Requirement: the PHP CLI needs `pdo_mysql` enabled. Check with `php -m | findstr
 | POST | `/v1/auth/register` | Create account | Planned (Build 3) |
 | POST | `/v1/auth/login` | Log in | Planned (Build 3) |
 
+| PUT | `/v1/reviews/{id}` | Update a review's rating and body (validated) | **Implemented** (Lab 6 Part 4) |
+| PUT | `/v1/users/{userId}/watchlist/{movieId}` | Change an item's status (validated) | **Implemented** (Lab 6 Part 4) |
+
 "Planned" routes are **not routed** in `public/index.php`. They're only documented (OpenAPI, tag `Planned`) and currently return a JSON 404. There are no stubs.
 
 ## 4. Relational model
