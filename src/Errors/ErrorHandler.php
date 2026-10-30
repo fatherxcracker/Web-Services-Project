@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Errors;
 
+use App\Logging\Logger;
 use JsonException;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -31,15 +32,16 @@ class ErrorHandler
         500 => 'INTERNAL_ERROR',
     ];
 
-    public function __construct(private ResponseFactoryInterface $responseFactory)
-    {
+    public function __construct(
+        private ResponseFactoryInterface $responseFactory,
+        private Logger $logger
+    ) {
     }
 
     // Slim calls this with the request and the exception that was thrown
     public function __invoke(Request $request, Throwable $e): Response
     {
-        // the request-ID middleware (separate issue) will set this attribute;
-        // until then we make one here so every error can be matched to a log line
+        // set by RequestIdMiddleware; the fallback only matters if that middleware is ever removed
         $requestId = $request->getAttribute('requestId') ?? bin2hex(random_bytes(8));
 
         [$status, $message, $details] = $this->describe($request, $e);
@@ -95,15 +97,15 @@ class ErrorHandler
     }
 
     // 4xx = client mistake, one short line; 5xx = our bug, full exception with stack trace
+    // (the RequestLoggingMiddleware also writes the method/path/status line with the same request ID)
     private function log(Request $request, Throwable $e, int $status, string $requestId): void
     {
-        $line = sprintf('[%s] %d %s %s', $requestId, $status, $request->getMethod(), $request->getUri()->getPath());
+        $line = sprintf('%d %s %s', $status, $request->getMethod(), $request->getUri()->getPath());
 
         if ($status >= 500) {
-            error_log($line . ' ' . get_class($e) . ': ' . $e->getMessage()
-                . ' in ' . $e->getFile() . ':' . $e->getLine() . "\n" . $e->getTraceAsString());
+            $this->logger->error($requestId, $line, $e);
         } else {
-            error_log($line . ' ' . $e->getMessage());
+            $this->logger->warning($requestId, $line . ' ' . $e->getMessage());
         }
     }
 }
