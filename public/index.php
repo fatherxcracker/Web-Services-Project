@@ -2,7 +2,10 @@
 declare(strict_types=1);
 
 use App\Controllers\MovieController;
+use App\Controllers\ReviewController;
+use App\Middleware\ContentNegotiationMiddleware;
 use App\Repositories\MovieRepository;
+use App\Repositories\ReviewRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Exception\HttpException;
@@ -13,6 +16,10 @@ require __DIR__ . '/../Database/db.php';
 
 $app = AppFactory::create();
 $app->addRoutingMiddleware();
+
+// Content negotiation (406 / 415). Added BEFORE the error middleware so the
+// error middleware stays the outermost layer and catches everything.
+$app->add(new ContentNegotiationMiddleware($app->getResponseFactory()));
 
 // error middleware
 $errorMiddleware = $app->addErrorMiddleware(true, true, true);
@@ -31,6 +38,7 @@ $errorMiddleware->setDefaultErrorHandler(
 );
 
 $controller = new MovieController(new MovieRepository(db_connect(...)));
+$reviews = new ReviewController(new ReviewRepository(db_connect(...)));
 
 // movie list page
 $app->get('/', fn (Request $req, Response $res) =>
@@ -40,5 +48,9 @@ $app->get('/', fn (Request $req, Response $res) =>
 $app->get('/v1/movies', [$controller, 'list']);
 $app->get('/v1/movies/{id:[0-9]+}', [$controller, 'show']);
 
+// reviews (Lab 6 Part 4)
+$app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);
+$app->post('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'create']);
+$app->get('/v1/reviews/{id:[0-9]+}', [$reviews, 'show']);
 
 $app->run();

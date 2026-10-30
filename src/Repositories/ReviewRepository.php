@@ -14,31 +14,147 @@ class ReviewRepository {
     {
     }
 
+
     // Select reviews with movie title 
     private const SELECT = <<<SQL
-        SELECT r.review_id, r.movie_id, r.user_id, r.rating, r.body, r.created_at,
+        SELECT r.review_id, r.movie_id, r.user_id, r.rating, r.body,
                m.title AS movie_title
         FROM reviews r
         JOIN movies m ON m.movie_id = r.movie_id
         SQL;
 
-    //find all reviews
-    public function findAll(): array {
-        $stmt = $this->db()->query(self::SELECT . ' ORDER BY r.review_id');
-        return array_map([$this, 'toPublic'], $stmt->fetchAll());
+    
+    private function db(): PDO
+    {
+        return $this->pdo ??= ($this->connect)();
+    }
+
+    
+    private function toPublic(array $row): array
+    {
+        return [
+            'id'         => (int) $row['review_id'],
+            'movieId'    => (int) $row['movie_id'],
+            'userId'     => (int) $row['user_id'],
+            'rating'     => (int) $row['rating'],
+            'body'       => $row['body'],
+        ];
     }
 
 
-    //find by id
+    //WHERE clause for one movie's reviews
+    private function buildWhere(int $movieId, array $filters): array {
+
+        $whereClauses = ['r.movie_id = :movieId'];
+        $queryParams = ['movieId' => $movieId];
+
+        //filter by rating if provided
+        if (isset($filters['minRating'])) {
+            $whereClauses[] = 'r.rating >= :minRating';
+            $queryParams['minRating'] = (int) $filters['minRating'];
+        }
+
+        //filter by userId if provided
+        if (isset($filters['userId'])) {
+            $whereClauses[] = 'r.user_id = :userId';
+            $queryParams['userId'] = (int) $filters['userId'];
+        }
+
+        return ['WHERE ' . implode(' AND ', $whereClauses), $queryParams];
+
+    }
+
+
+    //total count of reviews for a movie
+    public function countByMovieId(int $movieId, array $filters): int {
+
+        [$whereSql, $queryParams] = $this->buildWhere($movieId, $filters);
+
+        $stmt = $this->db()->prepare('SELECT COUNT(*) FROM reviews r ' . $whereSql);
+        $stmt->execute($queryParams);
+
+        return (int) $stmt->fetchColumn();
+
+    }
+
+    //page of reviews for a movie
+    public function findByMovieId(int $movieId, array $filters, int $limit, int $offset): array {
+        //build WHERE clause and query params
+        [$whereSql, $queryParams] = $this->buildWhere($movieId, $filters);
+    
+        //sql with WHERE clause, ORDER BY, LIMIT and OFFSET
+        $sql = self::SELECT . ' ' . $whereSql . ' ORDER BY r.review_id LIMIT :limit OFFSET :offset';
+        $stmt = $this->db()->prepare($sql);
+
+        //bind filter params
+        foreach ($queryParams as $key => $val) {
+            $stmt->bindValue(":$key", $val);
+        }
+
+        //bind pagination params as integers
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+
+        $stmt->execute();
+
+        return array_map([$this, 'toPublic'], $stmt->fetchAll());
+    
+
+    }
+
+
+    //check if movie exists
+    public function movieExists(int $movieId): bool {
+
+        $stmt = $this->db()->prepare('SELECT 1 FROM movies WHERE movie_id = :id');
+        $stmt->execute(['id' => $movieId]);
+        return (bool) $stmt->fetchColumn();
+
+    }
+
+
+    //check if user exists
+    public function userExists(int $userId): bool  {
+
+        $stmt = $this->db()->prepare('SELECT 1 FROM users WHERE user_id = :id');
+        $stmt->execute(['id' => $userId]);
+        return (bool) $stmt->fetchColumn();
+
+    }
+
+
+
+
+    //find review by id
     public function findById(int $id): ?array {
+
         $stmt = $this->db()->prepare(self::SELECT . ' WHERE r.review_id = :id');
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
+
         return $row ? $this->toPublic($row) : null;
     }
 
+    //insert new review
+    public function create(int $movieId, int $userId, int $rating, string $body): int {
 
-    //
+        $stmt = $this->db()->prepare(
+            'INSERT INTO reviews (movie_id, user_id, rating, body)
+             VALUES (:movieId, :userId, :rating, :body)'
+        );
+
+        $stmt->execute([
+            'movieId' => $movieId,
+            'userId'  => $userId,
+            'rating'  => $rating,
+            'body'    => $body,
+        ]);
+
+        return (int) $this->db()->lastInsertId();
+
+    }
+
+
     
 
 }
