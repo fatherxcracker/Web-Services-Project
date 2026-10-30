@@ -101,6 +101,17 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 
 Build 1 checks, the relational model and the Build 2/3 tasks are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md).
 
+## Logs
+
+Every request writes one line to `logs/app.log` (the folder is created automatically and is not committed):
+
+```
+2026-10-30T15:18:36-04:00 INFO [1417927473efa27a] GET /v1/movies/1 200 1.2ms
+2026-10-30T15:18:36-04:00 WARNING [dcda4aa084cc63f9] GET /v1/movies/9999 404 1.2ms
+```
+
+Every response has an `X-Request-Id` header, and error bodies include the same `requestId`. Search the log for that ID to find the request and, for a 500, the full error and stack trace.
+
 ## Testing
 
 With `composer start` running, open each URL. To see the status code, press **F12**, open the **Network** tab and refresh.

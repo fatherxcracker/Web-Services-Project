@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 use App\Controllers\MovieController;
 use App\Errors\ErrorHandler;
+use App\Logging\Logger;
+use App\Middleware\RequestIdMiddleware;
+use App\Middleware\RequestLoggingMiddleware;
 use App\Repositories\MovieRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -41,11 +44,22 @@ require __DIR__ . '/../vendor/autoload.php';
 require __DIR__ . '/../Database/db.php';
 
 $app = AppFactory::create();
+$logger = new Logger();   // writes to logs/app.log
+
+// middleware runs from the LAST added (outermost) to the FIRST added (innermost):
+//   RequestId -> RequestLogging -> Error handler -> Routing -> controller
+// so every request gets an ID first, and the logger sees the final status even for errors
 $app->addRoutingMiddleware();
 
 // global exception handler: every error becomes the same JSON shape (see src/Errors/ErrorHandler.php)
 $errorMiddleware = $app->addErrorMiddleware(false, false, false);
-$errorMiddleware->setDefaultErrorHandler(new ErrorHandler($app->getResponseFactory()));
+$errorMiddleware->setDefaultErrorHandler(new ErrorHandler($app->getResponseFactory(), $logger));
+
+// one log line per request (method, path, status, duration)
+$app->add(new RequestLoggingMiddleware($logger));
+
+// X-Request-Id on every response
+$app->add(new RequestIdMiddleware());
 
 $controller = new MovieController(new MovieRepository(db_connect(...)));
 
