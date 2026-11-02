@@ -82,6 +82,8 @@ $app->get('/', fn (Request $req, Response $res) =>
 // get list, and movies
 $app->get('/v1/movies', [$controller, 'list']);
 $app->get('/v1/movies/{id:[0-9]+}', [$controller, 'show']);
+$app->post('/v1/movies', [$controller, 'create']);
+$app->put('/v1/movies/{id:[0-9]+}', [$controller, 'update']);
 
 // reviews (Lab 6 Part 4)
 $app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);
