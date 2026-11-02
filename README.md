@@ -127,6 +127,17 @@ With `composer start` running, open each URL. To see the status code, press **F1
 | Sorted | http://localhost:8080/v1/movies?sort=rating&order=desc | Breaking Bad (10) first, unrated titles last | 200 |
 | Invalid sort | http://localhost:8080/v1/movies?sort=director | `sort must be one of: id, title, year, rating` | 422 |
 
+Create and update need Postman (Body: raw, JSON):
+
+| Check | Request | Body | Expected |
+|---|---|---|---|
+| Create movie | `POST /v1/movies` | `{"title":"Heat","type":"movie","releaseYear":1995}` | **201**, `Location: /v1/movies/12` |
+| Invalid movie | `POST /v1/movies` | `{"title":"","type":"film"}` | **422**, both fields listed |
+| Update movie | `PUT /v1/movies/12` | `{"title":"Heat","type":"movie","releaseYear":1995,"runtimeMinutes":170}` | **200**, updated movie |
+| Update unknown | `PUT /v1/movies/9999` | `{"title":"X","type":"movie"}` | **404** |
+
+Re-import `Database/seed.sql` afterwards to reset the data.
+
 ### Empty list
 
 This checks that the list returns **200** with an empty list (not a 404) when there are no movies. It uses a separate, empty database, so the real movies are not touched.

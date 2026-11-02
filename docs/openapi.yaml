@@ -9,7 +9,8 @@ info:
     Movie discovery, rating and review service.
 
     **Status**
-    - IMPLEMENTED: `GET /v1/movies` (paginated + filters + sorting, Build 2), `GET /v1/movies/{id}` (Build 1).
+    - IMPLEMENTED: `GET /v1/movies` (paginated + filters + sorting, Build 2), `GET /v1/movies/{id}` (Build 1),
+      `POST /v1/movies` and `PUT /v1/movies/{id}` (validation, Build 2).
     - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
       `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT`/`DELETE /v1/reviews/{id}`.
     - IMPLEMENTED (Lab 6 Part 4): `GET`/`POST /v1/users/{userId}/watchlist`,
@@ -171,12 +172,88 @@ paths:
           $ref: '#/components/responses/ServerError'
 
     post:
-      tags: [Planned]
+      tags: [Movies]
       operationId: createMovie
-      summary: '[PLANNED - Build 3] Add a movie (admin/high-level users only)'
+      summary: Add a movie or series
+      description: |
+        Creates a movie. `title` and `type` are required; the other fields are optional
+        (missing or null). All field errors are reported together in one 422.
+        Open to everyone until login exists; Build 3 limits it to admin/high-level users.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovieInput'
+            example:
+              title: Heat
+              type: movie
+              releaseYear: 1995
+              runtimeMinutes: 170
+              genre: Crime
+              synopsis: A detective chases a crew of professional thieves across Los Angeles.
       responses:
         '201':
-          description: Planned - not implemented
+          description: Movie created
+          headers:
+            Location:
+              description: URL of the new movie
+              schema:
+                type: string
+                example: /v1/movies/12
+          content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Movie'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Movie'
+              example:
+                id: 12
+                type: movie
+                title: Heat
+                releaseYear: 1995
+                runtimeMinutes: 170
+                genre: Crime
+                synopsis: A detective chases a crew of professional thieves across Los Angeles.
+                posterUrl: null
+                averageRating: null
+                reviewCount: 0
+        '400':
+          description: Body is not valid JSON, or is valid JSON but not an object
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 400
+                  code: BAD_REQUEST
+                  message: Request body is not valid JSON
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: One or more fields are invalid (all are listed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 422
+                  code: VALIDATION_FAILED
+                  message: Validation failed
+                  requestId: c470fd91978a4149
+                  details:
+                    - field: title
+                      message: is required and must be a non-empty string
+                    - field: releaseYear
+                      message: must be a whole number from 1870 to 2100
+        '500':
+          $ref: '#/components/responses/ServerError'
 
   /v1/movies/{id}:
     get:
@@ -220,6 +297,87 @@ paths:
                   requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    put:
+      tags: [Movies]
+      operationId: updateMovie
+      summary: Replace a movie's details
+      description: |
+        Full replacement: send every field you want to keep. Optional fields that are
+        missing or null are cleared. The id, the reviews and the rating are not changed.
+        Same validation as POST. Build 3 limits it to admin/high-level users.
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovieInput'
+            example:
+              title: Heat
+              type: movie
+              releaseYear: 1995
+              runtimeMinutes: 170
+              genre: Crime
+              synopsis: A detective chases a crew of professional thieves across Los Angeles.
+      responses:
+        '200':
+          description: The updated movie
+          content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Movie'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Movie'
+        '404':
+          description: No movie with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
+        '400':
+          description: Body is not valid JSON, or is valid JSON but not an object
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 400
+                  code: BAD_REQUEST
+                  message: Request body is not valid JSON
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: One or more fields are invalid (all are listed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 422
+                  code: VALIDATION_FAILED
+                  message: Validation failed
+                  requestId: c470fd91978a4149
+                  details:
+                    - field: title
+                      message: is required and must be a non-empty string
+                    - field: releaseYear
+                      message: must be a whole number from 1870 to 2100
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -1053,6 +1211,46 @@ components:
           nullable: true
         last:
           type: string
+
+    MovieInput:
+      type: object
+      description: Body for POST /v1/movies and PUT /v1/movies/{id}. Unknown fields are ignored.
+      required: [title, type]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        type:
+          type: string
+          enum: [movie, series]
+        releaseYear:
+          type: integer
+          nullable: true
+          minimum: 1870
+          maximum: 2100
+        runtimeMinutes:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+          description: Total runtime for movies, typical episode length for series
+        genre:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 100
+        synopsis:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 500
+        posterUrl:
+          type: string
+          format: uri
+          nullable: true
+          maxLength: 500
+          description: http or https URL
 
     Review:
       type: object

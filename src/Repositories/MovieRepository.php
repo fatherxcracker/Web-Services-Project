@@ -73,6 +73,45 @@ class MovieRepository
         return $row ? $this->toPublic($row) : null;
     }
 
+    // insert a new movie; $movie holds validated values (see MovieController::validateMovie)
+    // returns the new movie_id
+    public function create(array $movie): int
+    {
+        $stmt = $this->db()->prepare(
+            'INSERT INTO movies (type, title, release_year, runtime_minutes, genre, synopsis, poster_url)
+             VALUES (:type, :title, :releaseYear, :runtimeMinutes, :genre, :synopsis, :posterUrl)'
+        );
+        $stmt->execute($this->movieParams($movie));
+
+        return (int) $this->db()->lastInsertId();
+    }
+
+    // replace every editable field of a movie (PUT); the id, tmdb_id and reviews are not touched
+    public function update(int $id, array $movie): void
+    {
+        $stmt = $this->db()->prepare(
+            'UPDATE movies
+             SET type = :type, title = :title, release_year = :releaseYear, runtime_minutes = :runtimeMinutes,
+                 genre = :genre, synopsis = :synopsis, poster_url = :posterUrl
+             WHERE movie_id = :id'
+        );
+        $stmt->execute($this->movieParams($movie) + ['id' => $id]);
+    }
+
+    // the same 7 parameters for INSERT and UPDATE
+    private function movieParams(array $movie): array
+    {
+        return [
+            'type'           => $movie['type'],
+            'title'          => $movie['title'],
+            'releaseYear'    => $movie['releaseYear'],
+            'runtimeMinutes' => $movie['runtimeMinutes'],
+            'genre'          => $movie['genre'],
+            'synopsis'       => $movie['synopsis'],
+            'posterUrl'      => $movie['posterUrl'],
+        ];
+    }
+
     // ORDER BY built only from allowlisted pieces:
     //   - movies with no value (e.g. no reviews yet = no rating) always go last
     //   - movie_id is always added as a tie-breaker, so equal values keep a fixed order

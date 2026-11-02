@@ -18,6 +18,13 @@ class MovieController
     private const MAX_YEAR = 2100;
     private const ORDERS = ['asc', 'desc'];
 
+    // limits match the movies table columns (VARCHAR sizes)
+    private const MAX_TITLE = 255;
+    private const MAX_GENRE = 100;
+    private const MAX_SYNOPSIS = 500;
+    private const MAX_POSTER_URL = 500;
+    private const MAX_RUNTIME = 1000;
+
     // constructor property promotion (passed through index.php)
     public function __construct(private MovieRepository $movies)
     {
@@ -166,6 +173,124 @@ class MovieController
             throw ApiException::notFound("Movie with id {$id} not found");
         }
         return $this->json($response, $movie);
+    }
+
+    // POST /v1/movies
+    // body: {"title":"Heat","type":"movie","releaseYear":1995,"runtimeMinutes":170,"genre":"Crime","synopsis":"..."}
+    // 201 + Location header + the new movie; 400 broken JSON; 415 not JSON (middleware); 422 invalid fields
+    public function create(Request $request, Response $response): Response
+    {
+        $input = $this->readJsonObject($request);
+
+        [$movie, $errors] = $this->validateMovie($input);
+        if ($errors) {
+            throw ApiException::validation($errors);
+        }
+
+        $id = $this->movies->create($movie);
+
+        return $this->json($response, $this->movies->findById($id), 201)
+            ->withHeader('Location', "/v1/movies/$id");
+    }
+
+    // PUT /v1/movies/{id}   same body as POST
+    // replaces the whole movie: optional fields that are left out become null
+    // 200 + the updated movie; 404 unknown id; 400/415/422 as for POST
+    public function update(Request $request, Response $response, array $args): Response
+    {
+        $id = (int) $args['id'];
+
+        if ($this->movies->findById($id) === null) {
+            throw ApiException::notFound("Movie with id {$id} not found");
+        }
+
+        $input = $this->readJsonObject($request);
+
+        [$movie, $errors] = $this->validateMovie($input);
+        if ($errors) {
+            throw ApiException::validation($errors);
+        }
+
+        $this->movies->update($id, $movie);
+
+        return $this->json($response, $this->movies->findById($id));
+    }
+
+    // checks every field and collects ALL problems, so the client can fix them in one go
+    // returns [cleanValues, errors]
+    //   required: title, type        optional (may be missing or null): the rest
+    private function validateMovie(array $input): array
+    {
+        $errors = [];
+
+        $title = $input['title'] ?? null;
+        if (!is_string($title) || trim($title) === '') {
+            $errors[] = ['field' => 'title', 'message' => 'is required and must be a non-empty string'];
+        } elseif (mb_strlen(trim($title)) > self::MAX_TITLE) {
+            $errors[] = ['field' => 'title', 'message' => 'must be at most ' . self::MAX_TITLE . ' characters'];
+        }
+
+        $type = $input['type'] ?? null;
+        if (!is_string($type) || !in_array($type, self::TYPES, true)) {
+            $errors[] = ['field' => 'type', 'message' => 'is required and must be one of: ' . implode(', ', self::TYPES)];
+        }
+
+        $releaseYear = $input['releaseYear'] ?? null;
+        if ($releaseYear !== null && (!is_int($releaseYear) || $releaseYear < self::MIN_YEAR || $releaseYear > self::MAX_YEAR)) {
+            $errors[] = ['field' => 'releaseYear', 'message' => 'must be a whole number from ' . self::MIN_YEAR . ' to ' . self::MAX_YEAR];
+        }
+
+        $runtime = $input['runtimeMinutes'] ?? null;
+        if ($runtime !== null && (!is_int($runtime) || $runtime < 1 || $runtime > self::MAX_RUNTIME)) {
+            $errors[] = ['field' => 'runtimeMinutes', 'message' => 'must be a whole number from 1 to ' . self::MAX_RUNTIME];
+        }
+
+        $genre = $this->optionalText($input, 'genre', self::MAX_GENRE, $errors);
+        $synopsis = $this->optionalText($input, 'synopsis', self::MAX_SYNOPSIS, $errors);
+
+        $posterUrl = $this->optionalText($input, 'posterUrl', self::MAX_POSTER_URL, $errors);
+        if ($posterUrl !== null && (!preg_match('#^https?://#i', $posterUrl) || filter_var($posterUrl, FILTER_VALIDATE_URL) === false)) {
+            $errors[] = ['field' => 'posterUrl', 'message' => 'must be an http or https URL'];
+        }
+
+        $movie = [
+            'title'          => is_string($title) ? trim($title) : null,
+            'type'           => $type,
+            'releaseYear'    => $releaseYear,
+            'runtimeMinutes' => $runtime,
+            'genre'          => $genre,
+            'synopsis'       => $synopsis,
+            'posterUrl'      => $posterUrl,
+        ];
+
+        return [$movie, $errors];
+    }
+
+    // optional text field: missing or null -> null; otherwise a non-empty string up to $max characters
+    private function optionalText(array $input, string $field, int $max, array &$errors): ?string
+    {
+        $value = $input[$field] ?? null;
+        if ($value === null) {
+            return null;
+        }
+        if (!is_string($value) || trim($value) === '' || mb_strlen(trim($value)) > $max) {
+            $errors[] = ['field' => $field, 'message' => "must be a non-empty string of at most {$max} characters, or null"];
+            return null;
+        }
+        return trim($value);
+    }
+
+    // decode the request body (same rules as reviews and watchlist):
+    // broken JSON throws JsonException -> 400 in the ErrorHandler; valid JSON that is not an object -> 400 here
+    private function readJsonObject(Request $request): array
+    {
+        $input = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+
+        if (!is_array($input) || array_is_list($input) && $input !== []) {
+            throw ApiException::badRequest('Request body must be a JSON object');
+        }
+
+        return $input;
     }
 
     private function json(Response $response, array $payload, int $status = 200): Response
