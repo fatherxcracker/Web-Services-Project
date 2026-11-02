@@ -24,9 +24,33 @@ class MovieRepository
         LEFT JOIN reviews r ON r.movie_id = m.movie_id
         SQL;
 
-    public function findAll(): array
+    // total number of movies matching the filters (for the metadata)
+    public function count(array $filters): int
     {
-        $stmt = $this->db()->query(self::SELECT . ' GROUP BY m.movie_id ORDER BY m.movie_id');
+        [$whereSql, $params] = $this->buildWhere($filters);
+
+        $stmt = $this->db()->prepare('SELECT COUNT(*) FROM movies m ' . $whereSql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    // one page of movies matching the filters, ordered by id (unique, so pages never overlap)
+    public function findPage(array $filters, int $limit, int $offset): array
+    {
+        [$whereSql, $params] = $this->buildWhere($filters);
+
+        $sql = self::SELECT . ' ' . $whereSql
+            . ' GROUP BY m.movie_id ORDER BY m.movie_id LIMIT :limit OFFSET :offset';
+        $stmt = $this->db()->prepare($sql);
+
+        foreach ($params as $key => $value) {
+            $stmt->bindValue(":$key", $value);
+        }
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
         return array_map([$this, 'toPublic'], $stmt->fetchAll());
     }
 
@@ -36,6 +60,43 @@ class MovieRepository
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
         return $row ? $this->toPublic($row) : null;
+    }
+
+    // WHERE clause from the (already validated) filters
+    // every value goes in as a :parameter, never pasted into the SQL
+    private function buildWhere(array $filters): array
+    {
+        $clauses = [];
+        $params = [];
+
+        if (isset($filters['type'])) {
+            $clauses[] = 'm.type = :type';
+            $params['type'] = $filters['type'];
+        }
+
+        if (isset($filters['genre'])) {
+            $clauses[] = 'LOWER(m.genre) = LOWER(:genre)';
+            $params['genre'] = $filters['genre'];
+        }
+
+        // title search: escape % and _ so they are matched literally
+        if (isset($filters['q'])) {
+            $clauses[] = 'm.title LIKE :q';
+            $params['q'] = '%' . addcslashes($filters['q'], '\\%_') . '%';
+        }
+
+        if (isset($filters['yearFrom'])) {
+            $clauses[] = 'm.release_year >= :yearFrom';
+            $params['yearFrom'] = $filters['yearFrom'];
+        }
+
+        if (isset($filters['yearTo'])) {
+            $clauses[] = 'm.release_year <= :yearTo';
+            $params['yearTo'] = $filters['yearTo'];
+        }
+
+        $whereSql = $clauses ? 'WHERE ' . implode(' AND ', $clauses) : '';
+        return [$whereSql, $params];
     }
 
     private function db(): PDO

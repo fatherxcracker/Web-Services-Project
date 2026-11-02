@@ -23,10 +23,12 @@ async function loadMovieList() {
     const status = document.getElementById('status');
     const table = document.getElementById('movie-table');
     try {
-        const { status: code, body } = await getJson(`${API}/movies`);
+        // limit=50 = the most per page, so the whole list fits on one page for now
+        // (filter/sort controls and Prev/Next buttons come with the list page issue)
+        const { status: code, body } = await getJson(`${API}/movies?limit=50`);
         if (code !== 200) throw new Error(body.error?.message || `HTTP ${code}`);
 
-        if (body.count === 0) {
+        if (body.metadata.totalItems === 0) {
             status.textContent = 'No movies found.';
             return;
         }
@@ -39,7 +41,7 @@ async function loadMovieList() {
                 <td>${esc(m.genre)}</td>
                 <td>${ratingText(m)}</td>
             </tr>`).join('');
-        status.textContent = `${body.count} titles`;
+        status.textContent = `${body.metadata.totalItems} titles`;
         table.classList.remove('d-none');
     } catch (err) {
         status.innerHTML = `<div class="alert alert-danger">Could not load movies: ${esc(err.message)}</div>`;
