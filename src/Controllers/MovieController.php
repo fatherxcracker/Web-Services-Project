@@ -16,13 +16,14 @@ class MovieController
     private const TYPES = ['movie', 'series'];
     private const MIN_YEAR = 1870;
     private const MAX_YEAR = 2100;
+    private const ORDERS = ['asc', 'desc'];
 
     // constructor property promotion (passed through index.php)
     public function __construct(private MovieRepository $movies)
     {
     }
 
-    // GET /v1/movies?page=&limit=&type=&genre=&q=&yearFrom=&yearTo=
+    // GET /v1/movies?page=&limit=&type=&genre=&q=&yearFrom=&yearTo=&sort=&order=
     // 200 even when nothing matches (empty data), 422 when a filter value is invalid
     public function list(Request $request, Response $response): Response
     {
@@ -37,15 +38,20 @@ class MovieController
         $limit = min($limit, self::MAX_LIMIT);
         $offset = ($page - 1) * $limit;
 
-        // 2. Filters: validate everything and report ALL problems at once (422)
+        // 2. Filters: validate everything and report ALL problems at once (422, together with sort errors)
         [$filters, $errors] = $this->readFilters($query);
+
+        // 3. Sorting: only values from the allowlist are accepted
+        [$sort, $order, $sortErrors] = $this->readSort($query);
+        $errors = array_merge($errors, $sortErrors);
+
         if ($errors) {
             throw ApiException::validation($errors);
         }
 
-        // 3. Query: total first (for metadata), then the page itself
+        // 4. Query: total first (for metadata), then the page itself
         $total = $this->movies->count($filters);
-        $data = $this->movies->findPage($filters, $limit, $offset);
+        $data = $this->movies->findPage($filters, $sort, $order, $limit, $offset);
         $totalPages = (int) ceil($total / $limit);
 
         return $this->json($response, [
@@ -108,7 +114,28 @@ class MovieController
         return [$filters, $errors];
     }
 
-    // first/prev/next/last links that keep every other query parameter (filters stay applied)
+    // returns [sort, order, errors]; defaults: sort=id, order=asc
+    private function readSort(array $query): array
+    {
+        $errors = [];
+        $allowed = array_keys(MovieRepository::SORT_COLUMNS);
+
+        $sort = $query['sort'] ?? 'id';
+        if (!is_string($sort) || !in_array($sort, $allowed, true)) {
+            $errors[] = ['field' => 'sort', 'message' => 'must be one of: ' . implode(', ', $allowed)];
+            $sort = 'id';
+        }
+
+        $order = $query['order'] ?? 'asc';
+        if (!is_string($order) || !in_array($order, self::ORDERS, true)) {
+            $errors[] = ['field' => 'order', 'message' => 'must be one of: ' . implode(', ', self::ORDERS)];
+            $order = 'asc';
+        }
+
+        return [$sort, $order, $errors];
+    }
+
+    // first/prev/next/last links that keep every other query parameter (filters and sort stay applied)
     private function links(Request $request, int $page, int $limit, int $totalPages): array
     {
         $path = $request->getUri()->getPath();

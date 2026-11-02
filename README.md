@@ -124,6 +124,8 @@ With `composer start` running, open each URL. To see the status code, press **F1
 | Filtered page | http://localhost:8080/v1/movies?genre=Crime&limit=2&page=2 | 2 crime titles, `links` keep `genre=Crime` | 200 |
 | Past the last page | http://localhost:8080/v1/movies?page=99 | empty `data`, `"totalItems":11` | 200 |
 | Invalid filter | http://localhost:8080/v1/movies?type=cartoon | `VALIDATION_FAILED` with field details | 422 |
+| Sorted | http://localhost:8080/v1/movies?sort=rating&order=desc | Breaking Bad (10) first, unrated titles last | 200 |
+| Invalid sort | http://localhost:8080/v1/movies?sort=director | `sort must be one of: id, title, year, rating` | 422 |
 
 ### Empty list
 
