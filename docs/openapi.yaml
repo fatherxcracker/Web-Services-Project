@@ -1,18 +1,25 @@
 openapi: 3.0.3
 info:
   title: CineCritique API
-  version: 1.0.0-build1
+  version: 1.1.0-lab6
   license:
     name: Educational use only
     url: https://github.com/Superdev514/Web-Services-Project
   description: |
     Movie discovery, rating and review service.
 
-    **Build 1 status**
-    - IMPLEMENTED: `GET /v1/movies`, `GET /v1/movies/{id}` (read from MariaDB).
+    **Status**
+    - IMPLEMENTED: `GET /v1/movies`, `GET /v1/movies/{id}` (Build 1).
+    - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
+      `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT /v1/reviews/{id}`.
     - PLANNED: every operation tagged **Planned** below. They are documented for
       design only. They are **not routed** in the service and currently return 404.
-# Build 1 endpoints are public as theres no authentication which only comes in Build 3.
+
+    **Content negotiation (all /v1 routes)**
+    - Responses are always `application/json`. An `Accept` header that does not allow
+      JSON returns **406**.
+    - `POST`/`PUT`/`PATCH` bodies must be `application/json`, otherwise **415**.
+# Endpoints are public as there is no authentication until Build 3.
 security: []
 servers:
   - url: http://localhost:8080
@@ -20,6 +27,8 @@ servers:
 tags:
   - name: Movies
     description: Implemented in Build 1
+  - name: Reviews
+    description: Implemented in Lab 6 Part 4
   - name: Planned
     description: Designed but NOT implemented yet (Build 2/3)
 
@@ -32,7 +41,7 @@ paths:
       description: |
         Returns every movie/series in the database, ordered by id.
         A valid request with no rows returns **200** with an empty `data` array,
-        never 404. No filtering, sorting or pagination in Build 1.
+        never 404. No filtering, sorting or pagination on this resource yet.
       responses:
         '200':
           description: The list of movies (may be empty)
@@ -71,6 +80,8 @@ paths:
                   value:
                     data: []
                     count: 0
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -119,28 +130,273 @@ paths:
                   code: NOT_FOUND
                   message: Movie with id 9999 not found
                   requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '500':
           $ref: '#/components/responses/ServerError'
 
   /v1/movies/{id}/reviews:
     get:
-      tags: [Planned]
+      tags: [Reviews]
       operationId: listMovieReviews
-      summary: '[PLANNED - Build 2] List reviews for a movie'
+      summary: List reviews for a movie (paginated, filterable)
+      description: |
+        Returns one page of reviews for the movie, ordered by review id, wrapped in a
+        `metadata` + `data` envelope. `page` and `limit` are clamped to safe values
+        (page >= 1, limit 1-50, default 5). A movie with no matching reviews returns
+        **200** with an empty `data` array.
       parameters:
         - $ref: '#/components/parameters/MovieId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/MinRating'
+        - $ref: '#/components/parameters/FilterUserId'
       responses:
         '200':
-          description: Planned - not implemented
+          description: One page of reviews
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
+              example:
+                metadata:
+                  page: 1
+                  limit: 5
+                  totalItems: 2
+                  totalPages: 1
+                data:
+                  - id: 1
+                    movieId: 1
+                    userId: 1
+                    rating: 9
+                    body: A perfect adventure.
+        '404':
+          description: No movie with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '422':
+          description: A filter value is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 422
+                  code: VALIDATION_FAILED
+                  message: Validation failed
+                  requestId: c470fd91978a4149
+                  details:
+                    - field: minRating
+                      message: must be a whole number from 1 to 10
+        '500':
+          $ref: '#/components/responses/ServerError'
+
     post:
-      tags: [Planned]
+      tags: [Reviews]
       operationId: createReview
-      summary: '[PLANNED - Build 3] Write and rate a review (requires login)'
+      summary: Write and rate a review
+      description: |
+        Creates a review for the movie. Until login exists (Build 3) the author is
+        sent as `userId` in the body. All field errors are reported together in one 422.
       parameters:
         - $ref: '#/components/parameters/MovieId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+            example:
+              userId: 2
+              rating: 8
+              body: Great pacing and a fantastic cast.
       responses:
         '201':
-          description: Planned - not implemented
+          description: Review created
+          headers:
+            Location:
+              description: URL of the new review
+              schema:
+                type: string
+                example: /v1/reviews/15
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '400':
+          description: Body is not valid JSON, or is valid JSON but not an object
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 400
+                  code: BAD_REQUEST
+                  message: Request body is not valid JSON
+                  requestId: c470fd91978a4149
+        '404':
+          description: No movie with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: One or more fields are invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 422
+                  code: VALIDATION_FAILED
+                  message: Validation failed
+                  requestId: c470fd91978a4149
+                  details:
+                    - field: rating
+                      message: is required and must be a whole number from 1 to 10
+                    - field: body
+                      message: is required and must be a non-empty string
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/reviews/{reviewId}:
+    get:
+      tags: [Reviews]
+      operationId: getReview
+      summary: Get one review by id
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          description: Numeric review id (reviews.review_id)
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        '200':
+          description: The review exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '404':
+          description: No review with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Review with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    put:
+      tags: [Reviews]
+      operationId: updateReview
+      summary: Replace a review's rating and body
+      description: |
+        Replaces `rating` and `body`. The movie and the author of a review cannot be
+        changed. Both fields are required. All field errors are reported together in one 422.
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          description: Numeric review id (reviews.review_id)
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewUpdate'
+            example:
+              rating: 9
+              body: Even better on a second watch.
+      responses:
+        '200':
+          description: The updated review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '400':
+          description: Body is not valid JSON, or is valid JSON but not an object
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 400
+                  code: BAD_REQUEST
+                  message: Request body is not valid JSON
+                  requestId: c470fd91978a4149
+        '404':
+          description: No review with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Review with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: One or more fields are invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 422
+                  code: VALIDATION_FAILED
+                  message: Validation failed
+                  requestId: c470fd91978a4149
+                  details:
+                    - field: rating
+                      message: is required and must be a whole number from 1 to 10
+        '500':
+          $ref: '#/components/responses/ServerError'
 
   /v1/users/{userId}/watchlist:
     get:
@@ -198,8 +454,68 @@ components:
       schema:
         type: integer
         minimum: 1
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Page number, starting at 1. Values below 1 are treated as 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Items per page. Values above 50 are clamped to 50; below 1 use the default.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 5
+    MinRating:
+      name: minRating
+      in: query
+      required: false
+      description: Only reviews with a rating greater than or equal to this value
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 10
+    FilterUserId:
+      name: userId
+      in: query
+      required: false
+      description: Only reviews written by this user
+      schema:
+        type: integer
+        minimum: 1
 
   responses:
+    NotAcceptable:
+      description: The Accept header does not allow application/json
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              status: 406
+              code: NOT_ACCEPTABLE
+              message: Not Acceptable. This API only provides application/json.
+              requestId: c470fd91978a4149
+    UnsupportedMediaType:
+      description: The request body is not application/json
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              status: 415
+              code: UNSUPPORTED_MEDIA_TYPE
+              message: Unsupported Media Type. Please send application/json.
+              requestId: c470fd91978a4149
     ServerError:
       description: Unexpected server or database error
       content:
@@ -272,6 +588,90 @@ components:
           type: integer
           minimum: 0
           description: Number of items in data
+
+    Review:
+      type: object
+      required: [id, movieId, userId, rating, body]
+      properties:
+        id:
+          type: integer
+          example: 1
+        movieId:
+          type: integer
+          example: 1
+        userId:
+          type: integer
+          example: 1
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+          example: 9
+        body:
+          type: string
+          nullable: true
+          maxLength: 500
+          example: A perfect adventure.
+
+    ReviewInput:
+      type: object
+      required: [userId, rating, body]
+      properties:
+        userId:
+          type: integer
+          minimum: 1
+          description: Author of the review (replaced by the logged-in user in Build 3)
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+        body:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    ReviewUpdate:
+      type: object
+      required: [rating, body]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+        body:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    Metadata:
+      type: object
+      required: [page, limit, totalItems, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+        totalItems:
+          type: integer
+          minimum: 0
+          description: Total rows matching the filters, across all pages
+        totalPages:
+          type: integer
+          minimum: 0
+
+    ReviewList:
+      type: object
+      required: [metadata, data]
+      properties:
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
 
     Error:
       type: object

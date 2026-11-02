@@ -2,11 +2,14 @@
 declare(strict_types=1);
 
 use App\Controllers\MovieController;
+use App\Controllers\ReviewController;
 use App\Errors\ErrorHandler;
 use App\Logging\Logger;
+use App\Middleware\ContentNegotiationMiddleware;
 use App\Middleware\RequestIdMiddleware;
 use App\Middleware\RequestLoggingMiddleware;
 use App\Repositories\MovieRepository;
+use App\Repositories\ReviewRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Factory\AppFactory;
@@ -33,7 +36,7 @@ set_error_handler(function (int $severity, string $message, string $file, int $l
 // so send a plain JSON 500 instead of a blank page
 register_shutdown_function(function (): void {
     $err = error_get_last();
-    if ($err !== null && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true) && !headers_sent()) {
+    if ($err !== null && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)&& !headers_sent()) {
         http_response_code(500);
         header('Content-Type: application/json');
         echo json_encode(['error' => ['status' => 500, 'code' => 'INTERNAL_ERROR', 'message' => 'Internal server error']]);
@@ -47,9 +50,13 @@ $app = AppFactory::create();
 $logger = new Logger();   // writes to logs/app.log
 
 // middleware runs from the LAST added (outermost) to the FIRST added (innermost):
-//   RequestId -> RequestLogging -> Error handler -> Routing -> controller
+//   RequestId -> RequestLogging -> Error handler -> ContentNegotiation -> Routing -> controller
 // so every request gets an ID first, and the logger sees the final status even for errors
 $app->addRoutingMiddleware();
+
+// Content negotiation (406 / 415). Added BEFORE the error middleware so the
+// error middleware stays outside it and catches everything.
+$app->add(new ContentNegotiationMiddleware());
 
 // global exception handler: every error becomes the same JSON shape (see src/Errors/ErrorHandler.php)
 $errorMiddleware = $app->addErrorMiddleware(false, false, false);
@@ -62,6 +69,7 @@ $app->add(new RequestLoggingMiddleware($logger));
 $app->add(new RequestIdMiddleware());
 
 $controller = new MovieController(new MovieRepository(db_connect(...)));
+$reviews = new ReviewController(new ReviewRepository(db_connect(...)));
 
 // movie list page
 $app->get('/', fn (Request $req, Response $res) =>
@@ -71,5 +79,10 @@ $app->get('/', fn (Request $req, Response $res) =>
 $app->get('/v1/movies', [$controller, 'list']);
 $app->get('/v1/movies/{id:[0-9]+}', [$controller, 'show']);
 
+// reviews (Lab 6 Part 4)
+$app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);
+$app->post('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'create']);
+$app->get('/v1/reviews/{id:[0-9]+}', [$reviews, 'show']);
+$app->put('/v1/reviews/{id:[0-9]+}', [$reviews, 'update']);
 
 $app->run();
