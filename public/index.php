@@ -15,6 +15,7 @@ use App\Repositories\WatchlistRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Factory\AppFactory;
+use Slim\Psr7\Factory\StreamFactory;
 
 // never print PHP errors into responses; they go to the log instead
 ini_set('display_errors', '0');
@@ -56,9 +57,9 @@ $logger = new Logger();   // writes to logs/app.log
 // so every request gets an ID first, and the logger sees the final status even for errors
 $app->addRoutingMiddleware();
 
-// Content negotiation (406 / 415). Added BEFORE the error middleware so the
+// Content negotiation (JSON/XML output, 406 / 415). Added BEFORE the error middleware so the
 // error middleware stays outside it and catches everything.
-$app->add(new ContentNegotiationMiddleware());
+$app->add(new ContentNegotiationMiddleware(new StreamFactory()));
 
 // global exception handler: every error becomes the same JSON shape (see src/Errors/ErrorHandler.php)
 $errorMiddleware = $app->addErrorMiddleware(false, false, false);

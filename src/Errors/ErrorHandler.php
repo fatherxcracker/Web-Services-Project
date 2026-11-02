@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Errors;
 
+use App\Http\Negotiator;
+use App\Http\XmlEncoder;
 use App\Logging\Logger;
 use JsonException;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -14,7 +16,7 @@ use Slim\Exception\HttpNotFoundException;
 use Throwable;
 
 // global exception handler: every error in the app ends up here
-// and leaves as the same safe JSON shape:
+// and leaves as the same safe shape (JSON by default, XML if the client's Accept asks for XML):
 // {"error":{"status":404,"code":"NOT_FOUND","message":"...","requestId":"..."}}
 // stack traces and PHP warnings are only written to the log, never sent to the client
 class ErrorHandler
@@ -57,15 +59,23 @@ class ErrorHandler
             $error['details'] = $details;
         }
 
+        // same format rules as ContentNegotiationMiddleware; if the client accepts neither (406), use JSON
+        $format = Negotiator::pick($request->getHeaderLine('Accept')) ?? Negotiator::JSON;
+
         $response = $this->responseFactory->createResponse($status)
-            ->withHeader('Content-Type', 'application/json')
+            ->withHeader('Content-Type', Negotiator::contentType($format))
+            ->withHeader('Vary', 'Accept')
             ->withHeader('X-Request-Id', $requestId);
 
         if ($e instanceof HttpMethodNotAllowedException) {
             $response = $response->withHeader('Allow', implode(', ', $e->getAllowedMethods()));
         }
 
-        $response->getBody()->write(json_encode(['error' => $error], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $body = $format === Negotiator::XML
+            ? XmlEncoder::encode(['error' => $error])
+            : json_encode(['error' => $error], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        $response->getBody()->write($body);
         return $response;
     }
 
