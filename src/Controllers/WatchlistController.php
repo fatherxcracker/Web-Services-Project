@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Errors\ApiException;
 use App\Repositories\WatchlistRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -24,7 +25,7 @@ class WatchlistController
         $userId = (int) $args['userId'];
 
         if (!$this->watchlist->userExists($userId)) {
-            return $this->error($response, 404, "User with id $userId not found");
+            throw ApiException::notFound("User with id $userId not found");
         }
 
         $query = $request->getQueryParams();
@@ -44,7 +45,7 @@ class WatchlistController
 
         if (isset($query['status'])) {
             if (!is_string($query['status']) || !in_array($query['status'], self::STATUSES, true)) {
-                $errors['status'] = 'must be one of: ' . implode(', ', self::STATUSES);
+                $errors[] = ['field' => 'status', 'message' => 'must be one of: ' . implode(', ', self::STATUSES)];
             } else {
                 $filters['status'] = $query['status'];
             }
@@ -52,7 +53,7 @@ class WatchlistController
 
         if (isset($query['type'])) {
             if (!is_string($query['type']) || !in_array($query['type'], self::TYPES, true)) {
-                $errors['type'] = 'must be one of: ' . implode(', ', self::TYPES);
+                $errors[] = ['field' => 'type', 'message' => 'must be one of: ' . implode(', ', self::TYPES)];
             } else {
                 $filters['type'] = $query['type'];
             }
@@ -60,14 +61,14 @@ class WatchlistController
 
         if (isset($query['genre'])) {
             if (!is_string($query['genre']) || trim($query['genre']) === '' || mb_strlen($query['genre']) > 100) {
-                $errors['genre'] = 'must be a non-empty text of at most 100 characters';
+                $errors[] = ['field' => 'genre', 'message' => 'must be a non-empty text of at most 100 characters'];
             } else {
                 $filters['genre'] = trim($query['genre']);
             }
         }
 
         if ($errors) {
-            return $this->error($response, 422, 'Validation failed', $errors);
+            throw ApiException::validation($errors);
         }
 
         // 3. Query: total first (for metadata), then the page itself
@@ -91,38 +92,35 @@ class WatchlistController
         $userId = (int) $args['userId'];
 
         if (!$this->watchlist->userExists($userId)) {
-            return $this->error($response, 404, "User with id $userId not found");
+            throw ApiException::notFound("User with id $userId not found");
         }
 
         // 1. Malformed or non-object JSON -> 400
-        $input = json_decode((string) $request->getBody(), true);
-        if (!is_array($input)) {
-            return $this->error($response, 400, 'Request body must be a valid JSON object');
-        }
+        $input = $this->readJsonObject($request);
 
         // 2. Validate every field and collect ALL errors -> 422
         $errors = [];
 
         $movieId = $input['movieId'] ?? null;
         if (!is_int($movieId) || $movieId < 1) {
-            $errors['movieId'] = 'is required and must be a positive whole number';
+            $errors[] = ['field' => 'movieId', 'message' => 'is required and must be a positive whole number'];
         } elseif (!$this->watchlist->movieExists($movieId)) {
-            $errors['movieId'] = "movie $movieId does not exist";
+            $errors[] = ['field' => 'movieId', 'message' => "movie $movieId does not exist"];
         }
 
         // status is optional on POST and defaults to "planned"
         $status = $input['status'] ?? 'planned';
         if (!is_string($status) || !in_array($status, self::STATUSES, true)) {
-            $errors['status'] = 'must be one of: ' . implode(', ', self::STATUSES);
+            $errors[] = ['field' => 'status', 'message' => 'must be one of: ' . implode(', ', self::STATUSES)];
         }
 
         if ($errors) {
-            return $this->error($response, 422, 'Validation failed', $errors);
+            throw ApiException::validation($errors);
         }
 
         // 3. Already on the list -> 409 Conflict
         if ($this->watchlist->findItem($userId, $movieId) !== null) {
-            return $this->error($response, 409, "Movie $movieId is already on the watchlist of user $userId");
+            throw new ApiException(409, "Movie $movieId is already on the watchlist of user $userId");
         }
 
         // 4. Insert, then return the new item with 201 + Location
@@ -140,7 +138,7 @@ class WatchlistController
 
         $item = $this->watchlist->findItem($userId, $movieId);
         if ($item === null) {
-            return $this->error($response, 404, "Movie $movieId is not on the watchlist of user $userId");
+            throw ApiException::notFound("Movie $movieId is not on the watchlist of user $userId");
         }
 
         return $this->json($response, $item);
@@ -154,20 +152,17 @@ class WatchlistController
 
         // 1. 404 if the item does not exist
         if ($this->watchlist->findItem($userId, $movieId) === null) {
-            return $this->error($response, 404, "Movie $movieId is not on the watchlist of user $userId");
+            throw ApiException::notFound("Movie $movieId is not on the watchlist of user $userId");
         }
 
         // 2. Malformed or non-object JSON -> 400
-        $input = json_decode((string) $request->getBody(), true);
-        if (!is_array($input)) {
-            return $this->error($response, 400, 'Request body must be a valid JSON object');
-        }
+        $input = $this->readJsonObject($request);
 
         // 3. status is required on PUT -> 422 if missing or invalid
         $status = $input['status'] ?? null;
         if (!is_string($status) || !in_array($status, self::STATUSES, true)) {
-            return $this->error($response, 422, 'Validation failed', [
-                'status' => 'is required and must be one of: ' . implode(', ', self::STATUSES),
+            throw ApiException::validation([
+                ['field' => 'status', 'message' => 'is required and must be one of: ' . implode(', ', self::STATUSES)],
             ]);
         }
 
@@ -175,6 +170,21 @@ class WatchlistController
         $this->watchlist->updateStatus($userId, $movieId, $status);
 
         return $this->json($response, $this->watchlist->findItem($userId, $movieId));
+    }
+
+    // DELETE /v1/users/{userId}/watchlist/{movieId}  -> 204 No Content (404 if it is not on the list)
+    public function remove(Request $request, Response $response, array $args): Response
+    {
+        $userId = (int) $args['userId'];
+        $movieId = (int) $args['movieId'];
+
+        if ($this->watchlist->findItem($userId, $movieId) === null) {
+            throw ApiException::notFound("Movie $movieId is not on the watchlist of user $userId");
+        }
+
+        $this->watchlist->remove($userId, $movieId);
+
+        return $response->withStatus(204);
     }
 
     private function json(Response $response, array $payload, int $status = 200): Response
@@ -187,13 +197,16 @@ class WatchlistController
             ->withStatus($status);
     }
 
-    // Same shape as the rest of the API: {"error":{"status","message"[,"details"]}}
-    private function error(Response $response, int $status, string $message, array $details = []): Response
+    // Decode the request body. Broken JSON throws JsonException (-> 400 in the ErrorHandler).
+    // Valid JSON that is not an object (e.g. 5 or "text") is rejected here with a 400.
+    private function readJsonObject(Request $request): array
     {
-        $error = ['status' => $status, 'message' => $message];
-        if ($details) {
-            $error['details'] = $details;
+        $input = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+
+        if (!is_array($input) || array_is_list($input) && $input !== []) {
+            throw ApiException::badRequest('Request body must be a JSON object');
         }
-        return $this->json($response, ['error' => $error], $status);
+
+        return $input;
     }
 }

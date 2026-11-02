@@ -87,11 +87,13 @@ $app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);
 $app->post('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'create']);
 $app->get('/v1/reviews/{id:[0-9]+}', [$reviews, 'show']);
 $app->put('/v1/reviews/{id:[0-9]+}', [$reviews, 'update']);
+$app->delete('/v1/reviews/{id:[0-9]+}', [$reviews, 'delete']);
 
 // watchlist (Lab 6 Part 4)
 $app->get('/v1/users/{userId:[0-9]+}/watchlist', [$watchlist, 'list']);
 $app->post('/v1/users/{userId:[0-9]+}/watchlist', [$watchlist, 'add']);
 $app->get('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'show']);
 $app->put('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'update']);
+$app->delete('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'remove']);
 
 $app->run();

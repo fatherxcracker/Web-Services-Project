@@ -40,7 +40,7 @@ CREATE TABLE watchlist_items (
     user_id  INT NOT NULL,
     movie_id INT NOT NULL,
     
-    -- add status to watchlist_items table to indicate whether the movie is planned, watching, or completed
+    -- add status to watchlist_items table to indicate whether the movie is planned, watching, or watched
     status   VARCHAR(10) NOT NULL DEFAULT 'planned',
     
     PRIMARY KEY (user_id, movie_id),

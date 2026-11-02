@@ -11,9 +11,9 @@ info:
     **Status**
     - IMPLEMENTED: `GET /v1/movies`, `GET /v1/movies/{id}` (Build 1).
     - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
-      `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT /v1/reviews/{id}`.
+      `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT`/`DELETE /v1/reviews/{id}`.
     - IMPLEMENTED (Lab 6 Part 4): `GET`/`POST /v1/users/{userId}/watchlist`,
-      `GET`/`PUT /v1/users/{userId}/watchlist/{movieId}`.
+      `GET`/`PUT`/`DELETE /v1/users/{userId}/watchlist/{movieId}`.
     - PLANNED: every operation tagged **Planned** below. They are documented for
       design only. They are **not routed** in the service and currently return 404.
 
@@ -401,6 +401,38 @@ paths:
                       message: is required and must be a whole number from 1 to 10
         '500':
           $ref: '#/components/responses/ServerError'
+    delete:
+      tags: [Reviews]
+      operationId: deleteReview
+      summary: Delete a review
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          description: Numeric review id (reviews.review_id)
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        '204':
+          description: Review deleted (no response body)
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Review with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/ServerError'
 
   /v1/users/{userId}/watchlist:
     get:
@@ -603,6 +635,34 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '500':
           $ref: '#/components/responses/ServerError'
+
+    delete:
+      tags: [Watchlist]
+      operationId: removeFromWatchlist
+      summary: Remove a movie from a user's watchlist
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/WatchMovieId'
+      responses:
+        '204':
+          description: Item removed (no response body)
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie 9999 is not on the watchlist of user 1
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
 
   /v1/auth/register:
     post:
