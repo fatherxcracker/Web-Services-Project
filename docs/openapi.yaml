@@ -11,7 +11,7 @@ info:
     **Status**
     - IMPLEMENTED: `GET /v1/movies`, `GET /v1/movies/{id}` (Build 1).
     - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
-      `POST /v1/movies/{id}/reviews` (validation), `GET /v1/reviews/{id}`.
+      `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT /v1/reviews/{id}`.
     - PLANNED: every operation tagged **Planned** below. They are documented for
       design only. They are **not routed** in the service and currently return 404.
 
@@ -179,7 +179,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '422':
@@ -191,9 +193,12 @@ paths:
               example:
                 error:
                   status: 422
+                  code: VALIDATION_FAILED
                   message: Validation failed
+                  requestId: c470fd91978a4149
                   details:
-                    minRating: must be a whole number from 1 to 10
+                    - field: minRating
+                      message: must be a whole number from 1 to 10
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -230,7 +235,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Review'
         '400':
-          description: Body is not valid JSON (or not a JSON object)
+          description: Body is not valid JSON, or is valid JSON but not an object
           content:
             application/json:
               schema:
@@ -238,7 +243,9 @@ paths:
               example:
                 error:
                   status: 400
-                  message: Request body must be a valid JSON object
+                  code: BAD_REQUEST
+                  message: Request body is not valid JSON
+                  requestId: c470fd91978a4149
         '404':
           description: No movie with this id
           content:
@@ -248,7 +255,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '415':
@@ -262,10 +271,14 @@ paths:
               example:
                 error:
                   status: 422
+                  code: VALIDATION_FAILED
                   message: Validation failed
+                  requestId: c470fd91978a4149
                   details:
-                    rating: is required and must be a whole number from 1 to 10
-                    body: is required and must be a non-empty string
+                    - field: rating
+                      message: is required and must be a whole number from 1 to 10
+                    - field: body
+                      message: is required and must be a non-empty string
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -299,7 +312,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Review with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '500':
@@ -338,7 +353,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Review'
         '400':
-          description: Body is not valid JSON (or not a JSON object)
+          description: Body is not valid JSON, or is valid JSON but not an object
           content:
             application/json:
               schema:
@@ -346,7 +361,9 @@ paths:
               example:
                 error:
                   status: 400
-                  message: Request body must be a valid JSON object
+                  code: BAD_REQUEST
+                  message: Request body is not valid JSON
+                  requestId: c470fd91978a4149
         '404':
           description: No review with this id
           content:
@@ -356,7 +373,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Review with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '415':
@@ -370,9 +389,12 @@ paths:
               example:
                 error:
                   status: 422
+                  code: VALIDATION_FAILED
                   message: Validation failed
+                  requestId: c470fd91978a4149
                   details:
-                    rating: is required and must be a whole number from 1 to 10
+                    - field: rating
+                      message: is required and must be a whole number from 1 to 10
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -479,7 +501,9 @@ components:
           example:
             error:
               status: 406
+              code: NOT_ACCEPTABLE
               message: Not Acceptable. This API only provides application/json.
+              requestId: c470fd91978a4149
     UnsupportedMediaType:
       description: The request body is not application/json
       content:
@@ -489,7 +513,9 @@ components:
           example:
             error:
               status: 415
+              code: UNSUPPORTED_MEDIA_TYPE
               message: Unsupported Media Type. Please send application/json.
+              requestId: c470fd91978a4149
     ServerError:
       description: Unexpected server or database error
       content:
@@ -685,4 +711,3 @@ components:
                   message:
                     type: string
                     example: must be between 1 and 10
-

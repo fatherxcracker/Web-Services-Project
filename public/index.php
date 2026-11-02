@@ -56,7 +56,7 @@ $app->addRoutingMiddleware();
 
 // Content negotiation (406 / 415). Added BEFORE the error middleware so the
 // error middleware stays outside it and catches everything.
-$app->add(new ContentNegotiationMiddleware($app->getResponseFactory()));
+$app->add(new ContentNegotiationMiddleware());
 
 // global exception handler: every error becomes the same JSON shape (see src/Errors/ErrorHandler.php)
 $errorMiddleware = $app->addErrorMiddleware(false, false, false);
