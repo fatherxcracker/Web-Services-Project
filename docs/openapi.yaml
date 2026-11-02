@@ -127,7 +127,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '500':
@@ -497,7 +499,9 @@ components:
           example:
             error:
               status: 500
+              code: INTERNAL_ERROR
               message: Internal server error
+              requestId: d347b273dcddaf17
 
   schemas:
     Movie:
@@ -645,20 +649,40 @@ components:
 
     Error:
       type: object
+      description: |
+        Every error uses this shape. Stack traces and PHP warnings are never
+        returned; the requestId matches the server log line for the request
+        and is also sent in the X-Request-Id header.
       required: [error]
       properties:
         error:
           type: object
-          required: [status, message]
+          required: [status, code, message, requestId]
           properties:
             status:
               type: integer
               example: 404
+            code:
+              type: string
+              enum: [BAD_REQUEST, NOT_FOUND, METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, VALIDATION_FAILED, INTERNAL_ERROR]
+              example: NOT_FOUND
             message:
               type: string
               example: Movie with id 9999 not found
+            requestId:
+              type: string
+              example: c470fd91978a4149
             details:
-              type: object
-              description: Per-field validation messages (422 only)
-              additionalProperties:
-                type: string
+              type: array
+              description: Only for 422. One entry per invalid field.
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field:
+                    type: string
+                    example: rating
+                  message:
+                    type: string
+                    example: must be between 1 and 10
+

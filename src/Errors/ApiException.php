@@ -1,0 +1,63 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Errors;
+
+use RuntimeException;
+use Throwable;
+
+// throw this from controllers when the client did something wrong
+// the ErrorHandler turns it into the standard JSON error response
+class ApiException extends RuntimeException
+{
+    public function __construct(
+        private int $status,
+        string $message,
+        private ?array $details = null,
+        ?Throwable $previous = null
+    ) {
+        parent::__construct($message, $status, $previous);
+    }
+
+    public function getStatus(): int
+    {
+        return $this->status;
+    }
+
+    // extra info, e.g. which fields failed validation
+    public function getDetails(): ?array
+    {
+        return $this->details;
+    }
+
+    // 400: request is malformed (bad query parameter, broken JSON body)
+    public static function badRequest(string $message, ?array $details = null): self
+    {
+        return new self(400, $message, $details);
+    }
+
+    // 404: the resource does not exist
+    public static function notFound(string $message): self
+    {
+        return new self(404, $message);
+    }
+
+    // 406: client asked for a format we can't produce (Accept header)
+    public static function notAcceptable(string $message): self
+    {
+        return new self(406, $message);
+    }
+
+    // 415: client sent a body format we don't accept (Content-Type header)
+    public static function unsupportedMediaType(string $message): self
+    {
+        return new self(415, $message);
+    }
+
+    // 422: body is valid JSON but the values break the rules
+    // $errors = [['field' => 'rating', 'message' => 'must be between 1 and 10'], ...]
+    public static function validation(array $errors, string $message = 'Validation failed'): self
+    {
+        return new self(422, $message, $errors);
+    }
+}
