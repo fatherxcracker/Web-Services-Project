@@ -143,4 +143,13 @@ class WatchlistRepository
         );
         $stmt->execute(['status' => $status, 'userId' => $userId, 'movieId' => $movieId]);
     }
+
+    // Remove a movie from a user's watchlist
+    public function remove(int $userId, int $movieId): void
+    {
+        $stmt = $this->db()->prepare(
+            'DELETE FROM watchlist_items WHERE user_id = :userId AND movie_id = :movieId'
+        );
+        $stmt->execute(['userId' => $userId, 'movieId' => $movieId]);
+    }
 }

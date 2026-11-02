@@ -164,6 +164,20 @@ class ReviewController
         return $this->json($response, $this->reviews->findById($id));
     }
 
+    // DELETE /v1/reviews/{id}  -> 204 No Content (404 if it does not exist)
+    public function delete(Request $request, Response $response, array $args): Response
+    {
+        $id = (int) $args['id'];
+
+        if ($this->reviews->findById($id) === null) {
+            throw ApiException::notFound("Review with id $id not found");
+        }
+
+        $this->reviews->delete($id);
+
+        return $response->withStatus(204);
+    }
+
     // GET /v1/reviews/{id}  (target of the Location header)
     public function show(Request $request, Response $response, array $args): Response
     {

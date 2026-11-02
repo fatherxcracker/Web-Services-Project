@@ -170,6 +170,14 @@ class ReviewRepository {
 
     }
 
+    //delete a review
+    public function delete(int $id): void {
+
+        $stmt = $this->db()->prepare('DELETE FROM reviews WHERE review_id = :id');
+        $stmt->execute(['id' => $id]);
+
+    }
+
 
     
 
