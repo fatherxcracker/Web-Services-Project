@@ -15,6 +15,15 @@ class MovieRepository
     {
     }
 
+    // sort allowlist: the ONLY column expressions that can appear in ORDER BY.
+    // the client's ?sort= value is used as a key here and never put into the SQL itself
+    public const SORT_COLUMNS = [
+        'id'     => 'm.movie_id',
+        'title'  => 'm.title',
+        'year'   => 'm.release_year',
+        'rating' => 'AVG(r.rating)',
+    ];
+
     private const SELECT = <<<SQL
         SELECT m.movie_id, m.type, m.title, m.release_year, m.runtime_minutes,
                m.genre, m.synopsis, m.poster_url,
@@ -35,13 +44,15 @@ class MovieRepository
         return (int) $stmt->fetchColumn();
     }
 
-    // one page of movies matching the filters, ordered by id (unique, so pages never overlap)
-    public function findPage(array $filters, int $limit, int $offset): array
+    // one page of movies matching the filters, in the requested order
+    // $sort must be a key of SORT_COLUMNS and $order 'asc' or 'desc' (checked again here, not just in the controller)
+    public function findPage(array $filters, string $sort, string $order, int $limit, int $offset): array
     {
         [$whereSql, $params] = $this->buildWhere($filters);
 
         $sql = self::SELECT . ' ' . $whereSql
-            . ' GROUP BY m.movie_id ORDER BY m.movie_id LIMIT :limit OFFSET :offset';
+            . ' GROUP BY m.movie_id ' . $this->orderBy($sort, $order)
+            . ' LIMIT :limit OFFSET :offset';
         $stmt = $this->db()->prepare($sql);
 
         foreach ($params as $key => $value) {
@@ -60,6 +71,22 @@ class MovieRepository
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
         return $row ? $this->toPublic($row) : null;
+    }
+
+    // ORDER BY built only from allowlisted pieces:
+    //   - movies with no value (e.g. no reviews yet = no rating) always go last
+    //   - movie_id is always added as a tie-breaker, so equal values keep a fixed order
+    //     and no movie is shown twice or skipped between pages
+    private function orderBy(string $sort, string $order): string
+    {
+        $column = self::SORT_COLUMNS[$sort] ?? self::SORT_COLUMNS['id'];
+        $direction = $order === 'desc' ? 'DESC' : 'ASC';
+
+        if ($sort === 'id') {
+            return "ORDER BY m.movie_id {$direction}";
+        }
+
+        return "ORDER BY {$column} IS NULL, {$column} {$direction}, m.movie_id ASC";
     }
 
     // WHERE clause from the (already validated) filters

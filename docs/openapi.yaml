@@ -9,7 +9,7 @@ info:
     Movie discovery, rating and review service.
 
     **Status**
-    - IMPLEMENTED: `GET /v1/movies` (paginated + filters, Build 2), `GET /v1/movies/{id}` (Build 1).
+    - IMPLEMENTED: `GET /v1/movies` (paginated + filters + sorting, Build 2), `GET /v1/movies/{id}` (Build 1).
     - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
       `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT /v1/reviews/{id}`.
     - IMPLEMENTED (Lab 6 Part 4): `GET`/`POST /v1/users/{userId}/watchlist`,
@@ -47,15 +47,19 @@ paths:
     get:
       tags: [Movies]
       operationId: listMovies
-      summary: List movies and series (paginated, filterable)
+      summary: List movies and series (paginated, filterable, sortable)
       description: |
-        Returns one page of movies/series, ordered by id (unique, so pages never overlap).
+        Returns one page of movies/series.
         - Pagination: `page` (from 1) and `limit` (1-50, default 5). Out-of-range values are
           clamped, never rejected. A page past the end returns **200** with an empty `data`.
         - Filters (combine freely): `type`, `genre`, `q`, `yearFrom`, `yearTo`. Invalid values
           return **422** listing every invalid field.
+        - Sorting: `sort` = id (default), title, year or rating; `order` = asc (default) or desc.
+          Only these values are accepted (allowlist); anything else returns **422**.
+          `movie_id` is always the tie-breaker, so pages never overlap or skip a movie.
+          Movies with no value (e.g. no reviews = no rating) always come last.
         - No match, or an empty database, returns **200** with an empty `data`, never 404.
-        - `links` holds first/prev/next/last URLs that keep the current filters.
+        - `links` holds first/prev/next/last URLs that keep the current filters and sort.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
@@ -64,6 +68,8 @@ paths:
         - $ref: '#/components/parameters/TitleSearch'
         - $ref: '#/components/parameters/YearFrom'
         - $ref: '#/components/parameters/YearTo'
+        - $ref: '#/components/parameters/MovieSort'
+        - $ref: '#/components/parameters/SortOrder'
       responses:
         '200':
           description: One page of movies (may be empty)
@@ -159,6 +165,8 @@ paths:
                       message: 'must be one of: movie, series'
                     - field: yearFrom
                       message: must be a year from 1870 to 2100
+                    - field: sort
+                      message: 'must be one of: id, title, year, rating'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -816,6 +824,24 @@ components:
         type: integer
         minimum: 1870
         maximum: 2100
+    MovieSort:
+      name: sort
+      in: query
+      required: false
+      description: Field to sort by. movie_id is always added as a tie-breaker; empty values sort last.
+      schema:
+        type: string
+        enum: [id, title, year, rating]
+        default: id
+    SortOrder:
+      name: order
+      in: query
+      required: false
+      description: Sort direction
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: asc
     FilterUserId:
       name: userId
       in: query
