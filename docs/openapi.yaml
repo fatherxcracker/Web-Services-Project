@@ -9,7 +9,7 @@ info:
     Movie discovery, rating and review service.
 
     **Status**
-    - IMPLEMENTED: `GET /v1/movies`, `GET /v1/movies/{id}` (Build 1).
+    - IMPLEMENTED: `GET /v1/movies` (paginated + filters, Build 2), `GET /v1/movies/{id}` (Build 1).
     - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
       `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT /v1/reviews/{id}`.
     - IMPLEMENTED (Lab 6 Part 4): `GET`/`POST /v1/users/{userId}/watchlist`,
@@ -47,14 +47,26 @@ paths:
     get:
       tags: [Movies]
       operationId: listMovies
-      summary: List all movies and series
+      summary: List movies and series (paginated, filterable)
       description: |
-        Returns every movie/series in the database, ordered by id.
-        A valid request with no rows returns **200** with an empty `data` array,
-        never 404. No filtering, sorting or pagination on this resource yet.
+        Returns one page of movies/series, ordered by id (unique, so pages never overlap).
+        - Pagination: `page` (from 1) and `limit` (1-50, default 5). Out-of-range values are
+          clamped, never rejected. A page past the end returns **200** with an empty `data`.
+        - Filters (combine freely): `type`, `genre`, `q`, `yearFrom`, `yearTo`. Invalid values
+          return **422** listing every invalid field.
+        - No match, or an empty database, returns **200** with an empty `data`, never 404.
+        - `links` holds first/prev/next/last URLs that keep the current filters.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/MovieType'
+        - $ref: '#/components/parameters/Genre'
+        - $ref: '#/components/parameters/TitleSearch'
+        - $ref: '#/components/parameters/YearFrom'
+        - $ref: '#/components/parameters/YearTo'
       responses:
         '200':
-          description: The list of movies (may be empty)
+          description: One page of movies (may be empty)
           content:
             application/xml:
               schema:
@@ -64,19 +76,14 @@ paths:
                 $ref: '#/components/schemas/MovieList'
               examples:
                 populated:
-                  summary: Seeded database (first 2 of 11 shown)
+                  summary: GET /v1/movies?genre=Crime&limit=2 (page 1 of 3)
                   value:
+                    metadata:
+                      page: 1
+                      limit: 2
+                      totalItems: 5
+                      totalPages: 3
                     data:
-                      - id: 1
-                        type: movie
-                        title: Star Wars
-                        releaseYear: 1977
-                        runtimeMinutes: 121
-                        genre: Sci-Fi
-                        synopsis: A farm boy joins a smuggler, a princess and an old Jedi to take on the Empire and its planet-destroying battle station.
-                        posterUrl: null
-                        averageRating: 8.5
-                        reviewCount: 2
                       - id: 2
                         type: movie
                         title: Goodfellas
@@ -87,14 +94,71 @@ paths:
                         posterUrl: null
                         averageRating: 9.5
                         reviewCount: 2
-                    count: 2
+                      - id: 3
+                        type: movie
+                        title: The Departed
+                        releaseYear: 2006
+                        runtimeMinutes: 151
+                        genre: Crime
+                        synopsis: In Boston, an undercover cop inside the mob and a mob mole inside the police race to expose each other.
+                        posterUrl: null
+                        averageRating: 9
+                        reviewCount: 1
+                    links:
+                      self: /v1/movies?genre=Crime&limit=2&page=1
+                      first: /v1/movies?genre=Crime&limit=2&page=1
+                      prev: null
+                      next: /v1/movies?genre=Crime&limit=2&page=2
+                      last: /v1/movies?genre=Crime&limit=2&page=3
                 empty:
-                  summary: Database with no movies
+                  summary: No movie matches (or the database is empty)
                   value:
+                    metadata:
+                      page: 1
+                      limit: 5
+                      totalItems: 0
+                      totalPages: 0
                     data: []
-                    count: 0
+                    links:
+                      self: /v1/movies?genre=Western&page=1&limit=5
+                      first: /v1/movies?genre=Western&page=1&limit=5
+                      prev: null
+                      next: null
+                      last: /v1/movies?genre=Western&page=1&limit=5
+                pastLastPage:
+                  summary: GET /v1/movies?page=99 (only 3 pages exist)
+                  value:
+                    metadata:
+                      page: 99
+                      limit: 5
+                      totalItems: 11
+                      totalPages: 3
+                    data: []
+                    links:
+                      self: /v1/movies?page=99&limit=5
+                      first: /v1/movies?page=1&limit=5
+                      prev: /v1/movies?page=3&limit=5
+                      next: null
+                      last: /v1/movies?page=3&limit=5
         '406':
           $ref: '#/components/responses/NotAcceptable'
+        '422':
+          description: A filter value is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 422
+                  code: VALIDATION_FAILED
+                  message: Validation failed
+                  requestId: c470fd91978a4149
+                  details:
+                    - field: type
+                      message: 'must be one of: movie, series'
+                    - field: yearFrom
+                      message: must be a year from 1870 to 2100
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -725,6 +789,33 @@ components:
       schema:
         type: string
         enum: [movie, series]
+    TitleSearch:
+      name: q
+      in: query
+      required: false
+      description: Only titles containing this text (case-insensitive, e.g. god matches The Godfather)
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+    YearFrom:
+      name: yearFrom
+      in: query
+      required: false
+      description: Only titles released in or after this year. Must not be after yearTo.
+      schema:
+        type: integer
+        minimum: 1870
+        maximum: 2100
+    YearTo:
+      name: yearTo
+      in: query
+      required: false
+      description: Only titles released in or before this year
+      schema:
+        type: integer
+        minimum: 1870
+        maximum: 2100
     FilterUserId:
       name: userId
       in: query
@@ -848,16 +939,34 @@ components:
 
     MovieList:
       type: object
-      required: [data, count]
+      required: [metadata, data, links]
       properties:
+        metadata:
+          $ref: '#/components/schemas/Metadata'
         data:
           type: array
           items:
             $ref: '#/components/schemas/Movie'
-        count:
-          type: integer
-          minimum: 0
-          description: Number of items in data
+        links:
+          $ref: '#/components/schemas/Links'
+
+    Links:
+      type: object
+      description: Navigation URLs for the current query. Filters are kept; prev/next are null at the edges.
+      required: [self, first, prev, next, last]
+      properties:
+        self:
+          type: string
+        first:
+          type: string
+        prev:
+          type: string
+          nullable: true
+        next:
+          type: string
+          nullable: true
+        last:
+          type: string
 
     Review:
       type: object

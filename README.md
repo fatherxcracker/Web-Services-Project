@@ -120,7 +120,10 @@ With `composer start` running, open each URL. To see the status code, press **F1
 |---|---|---|---|
 | Existing movie | http://localhost:8080/v1/movies/1 | Star Wars | 200 |
 | Missing movie | http://localhost:8080/v1/movies/9999 | `"Movie with id 9999 not found"` | 404 |
-| Movie list | http://localhost:8080/v1/movies | 11 movies, `"count":11` | 200 |
+| Movie list | http://localhost:8080/v1/movies | first 5 movies, `"totalItems":11`, `"totalPages":3` | 200 |
+| Filtered page | http://localhost:8080/v1/movies?genre=Crime&limit=2&page=2 | 2 crime titles, `links` keep `genre=Crime` | 200 |
+| Past the last page | http://localhost:8080/v1/movies?page=99 | empty `data`, `"totalItems":11` | 200 |
+| Invalid filter | http://localhost:8080/v1/movies?type=cartoon | `VALIDATION_FAILED` with field details | 422 |
 
 ### Empty list
 
@@ -140,11 +143,11 @@ This checks that the list returns **200** with an empty list (not a 404) when th
    php -S localhost:8081 -t public
    ```
 
-3. **Check it.** Open http://localhost:8081/v1/movies. Expected: `{"data":[],"count":0}` with status **200**.
+3. **Check it.** Open http://localhost:8081/v1/movies. Expected: status **200** with `"data":[]` and `"totalItems":0` in `metadata`.
 4. **Clean up.**
    - Press **Ctrl+C** in the second terminal.
    - In phpMyAdmin, click `cinecritique_test`, go to **Operations** and click **Drop the database**.
-   - Open http://localhost:8080/v1/movies. It should still show `"count":11`, which shows the real database was not changed.
+   - Open http://localhost:8080/v1/movies. It should still show `"totalItems":11`, which shows the real database was not changed.
 
 ## API
 
