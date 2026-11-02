@@ -12,6 +12,8 @@ info:
     - IMPLEMENTED: `GET /v1/movies`, `GET /v1/movies/{id}` (Build 1).
     - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
       `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT /v1/reviews/{id}`.
+    - IMPLEMENTED (Lab 6 Part 4): `GET`/`POST /v1/users/{userId}/watchlist`,
+      `GET`/`PUT /v1/users/{userId}/watchlist/{movieId}`.
     - PLANNED: every operation tagged **Planned** below. They are documented for
       design only. They are **not routed** in the service and currently return 404.
 
@@ -28,6 +30,8 @@ tags:
   - name: Movies
     description: Implemented in Build 1
   - name: Reviews
+    description: Implemented in Lab 6 Part 4
+  - name: Watchlist
     description: Implemented in Lab 6 Part 4
   - name: Planned
     description: Designed but NOT implemented yet (Build 2/3)
@@ -400,23 +404,205 @@ paths:
 
   /v1/users/{userId}/watchlist:
     get:
-      tags: [Planned]
+      tags: [Watchlist]
       operationId: getWatchlist
-      summary: "[PLANNED - Build 2] Get a user's watchlist"
+      summary: Get a user's watchlist (paginated, filterable)
+      description: |
+        Returns one page of the user's watchlist, ordered by movie id, wrapped in a
+        `metadata` + `data` envelope. `page` and `limit` are clamped to safe values
+        (page >= 1, limit 1-50, default 5). An empty watchlist returns **200** with an
+        empty `data` array.
       parameters:
         - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/WatchStatus'
+        - $ref: '#/components/parameters/Genre'
+        - $ref: '#/components/parameters/MovieType'
       responses:
         '200':
-          description: Planned - not implemented
+          description: One page of the watchlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchlistList'
+              example:
+                metadata:
+                  page: 1
+                  limit: 5
+                  totalItems: 2
+                  totalPages: 1
+                data:
+                  - userId: 3
+                    movieId: 1
+                    title: Star Wars
+                    type: movie
+                    genre: Sci-Fi
+                    releaseYear: 1977
+                    status: watched
+        '404':
+          description: No user with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: User with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
     post:
-      tags: [Planned]
+      tags: [Watchlist]
       operationId: addToWatchlist
-      summary: '[PLANNED - Build 3] Add a movie to the watchlist'
+      summary: Add a movie to a user's watchlist
+      description: |
+        Adds a movie to the watchlist. `status` is optional and defaults to `planned`.
+        Until login exists (Build 3) the user comes from the URL. Adding a movie that is
+        already on the list returns **409**.
       parameters:
         - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WatchlistInput'
+            example:
+              movieId: 3
+              status: planned
       responses:
         '201':
-          description: Planned - not implemented
+          description: Movie added
+          headers:
+            Location:
+              description: URL of the new watchlist item
+              schema:
+                type: string
+                example: /v1/users/1/watchlist/3
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No user with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: User with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          description: The movie is already on this user's watchlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 409
+                  code: CONFLICT
+                  message: Movie 3 is already on the watchlist of user 1
+                  requestId: c470fd91978a4149
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/users/{userId}/watchlist/{movieId}:
+    get:
+      tags: [Watchlist]
+      operationId: getWatchlistItem
+      summary: Get one watchlist item
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/WatchMovieId'
+      responses:
+        '200':
+          description: The item exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+        '404':
+          description: That movie is not on this user's watchlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie 9999 is not on the watchlist of user 1
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    put:
+      tags: [Watchlist]
+      operationId: updateWatchlistItem
+      summary: Change the status of a watchlist item
+      description: Replaces the `status` of an existing item. `status` is required.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/WatchMovieId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WatchlistUpdate'
+            example:
+              status: watched
+      responses:
+        '200':
+          description: The updated item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: That movie is not on this user's watchlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie 9999 is not on the watchlist of user 1
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
 
   /v1/auth/register:
     post:
@@ -482,6 +668,39 @@ components:
         type: integer
         minimum: 1
         maximum: 10
+    WatchMovieId:
+      name: movieId
+      in: path
+      required: true
+      description: Numeric movie id (movies.movie_id)
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+    WatchStatus:
+      name: status
+      in: query
+      required: false
+      description: Only items with this status
+      schema:
+        type: string
+        enum: [planned, watching, watched]
+    Genre:
+      name: genre
+      in: query
+      required: false
+      description: Only movies of this genre (exact match, e.g. Crime)
+      schema:
+        type: string
+        maxLength: 100
+    MovieType:
+      name: type
+      in: query
+      required: false
+      description: Only movies or only series
+      schema:
+        type: string
+        enum: [movie, series]
     FilterUserId:
       name: userId
       in: query
@@ -516,6 +735,33 @@ components:
               code: UNSUPPORTED_MEDIA_TYPE
               message: Unsupported Media Type. Please send application/json.
               requestId: c470fd91978a4149
+    BadRequest:
+      description: Body is not valid JSON, or is valid JSON but not an object
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              status: 400
+              code: BAD_REQUEST
+              message: Request body is not valid JSON
+              requestId: c470fd91978a4149
+    ValidationFailed:
+      description: One or more fields or filters are invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              status: 422
+              code: VALIDATION_FAILED
+              message: Validation failed
+              requestId: c470fd91978a4149
+              details:
+                - field: status
+                  message: 'is required and must be one of: planned, watching, watched'
     ServerError:
       description: Unexpected server or database error
       content:
@@ -643,6 +889,65 @@ components:
           minLength: 1
           maxLength: 500
 
+    WatchlistItem:
+      type: object
+      required: [userId, movieId, title, type, genre, releaseYear, status]
+      properties:
+        userId:
+          type: integer
+          example: 3
+        movieId:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Star Wars
+        type:
+          type: string
+          enum: [movie, series]
+        genre:
+          type: string
+          nullable: true
+          example: Sci-Fi
+        releaseYear:
+          type: integer
+          nullable: true
+          example: 1977
+        status:
+          type: string
+          enum: [planned, watching, watched]
+
+    WatchlistInput:
+      type: object
+      required: [movieId]
+      properties:
+        movieId:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum: [planned, watching, watched]
+          default: planned
+
+    WatchlistUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [planned, watching, watched]
+
+    WatchlistList:
+      type: object
+      required: [metadata, data]
+      properties:
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WatchlistItem'
+
     Metadata:
       type: object
       required: [page, limit, totalItems, totalPages]
@@ -690,7 +995,7 @@ components:
               example: 404
             code:
               type: string
-              enum: [BAD_REQUEST, NOT_FOUND, METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, VALIDATION_FAILED, INTERNAL_ERROR]
+              enum: [BAD_REQUEST, NOT_FOUND, METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, CONFLICT, UNSUPPORTED_MEDIA_TYPE, VALIDATION_FAILED, INTERNAL_ERROR]
               example: NOT_FOUND
             message:
               type: string

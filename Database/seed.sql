@@ -50,5 +50,5 @@ INSERT INTO reviews (movie_id, user_id, rating, body) VALUES
 (9,  3, 6,  'Not great, but a fun watch with friends.'),
 (10, 1, 10, 'Perfect from start to finish.');
 
-INSERT INTO watchlist_items (user_id, movie_id) VALUES
-(1, 7), (2, 11), (3, 1), (3, 10);
+INSERT INTO watchlist_items (user_id, movie_id, status) VALUES
+(1, 7, 'planned'), (2, 11, 'watching'), (3, 1, 'watched'), (3, 10, 'planned');
