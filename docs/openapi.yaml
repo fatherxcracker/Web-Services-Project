@@ -15,10 +15,16 @@ info:
     - PLANNED: every operation tagged **Planned** below. They are documented for
       design only. They are **not routed** in the service and currently return 404.
 
-    **Content negotiation (all /v1 routes)**
-    - Responses are always `application/json`. An `Accept` header that does not allow
-      JSON returns **406**.
-    - `POST`/`PUT`/`PATCH` bodies must be `application/json`, otherwise **415**.
+    **Content negotiation (all /v1 routes)** - see docs/FORMATS.md for the full matrix
+    - Output: `application/json` (default) or `application/xml` (also `text/xml`), chosen by
+      the `Accept` header with q-values. No `Accept`, `*/*` or a browser `Accept` (contains
+      `text/html`) gives JSON. Errors follow the same rule.
+    - An `Accept` header that allows neither JSON nor XML returns **406** (in JSON).
+    - XML carries exactly the same data as JSON: root `<response>`, list entries `<item>`,
+      null values as `<field nil="true"/>`.
+    - Every response has `Vary: Accept` and `X-Request-Id` headers.
+    - Input: `POST`/`PUT`/`PATCH` bodies must be `application/json`, otherwise **415**.
+      XML request bodies are planned for Build 3.
 # Endpoints are public as there is no authentication until Build 3.
 security: []
 servers:
@@ -46,6 +52,9 @@ paths:
         '200':
           description: The list of movies (may be empty)
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/MovieList'
             application/json:
               schema:
                 $ref: '#/components/schemas/MovieList'
@@ -104,6 +113,9 @@ paths:
         '200':
           description: The movie exists
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Movie'
             application/json:
               schema:
                 $ref: '#/components/schemas/Movie'
@@ -155,6 +167,9 @@ paths:
         '200':
           description: One page of reviews
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
             application/json:
               schema:
                 $ref: '#/components/schemas/ReviewList'
@@ -231,6 +246,9 @@ paths:
                 type: string
                 example: /v1/reviews/15
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Review'
             application/json:
               schema:
                 $ref: '#/components/schemas/Review'
@@ -300,6 +318,9 @@ paths:
         '200':
           description: The review exists
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Review'
             application/json:
               schema:
                 $ref: '#/components/schemas/Review'
@@ -349,6 +370,9 @@ paths:
         '200':
           description: The updated review
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Review'
             application/json:
               schema:
                 $ref: '#/components/schemas/Review'
@@ -493,7 +517,7 @@ components:
 
   responses:
     NotAcceptable:
-      description: The Accept header does not allow application/json
+      description: The Accept header allows neither application/json nor application/xml
       content:
         application/json:
           schema:
@@ -502,7 +526,7 @@ components:
             error:
               status: 406
               code: NOT_ACCEPTABLE
-              message: Not Acceptable. This API only provides application/json.
+              message: 'Not Acceptable. Supported formats: application/json, application/xml.'
               requestId: c470fd91978a4149
     UnsupportedMediaType:
       description: The request body is not application/json
