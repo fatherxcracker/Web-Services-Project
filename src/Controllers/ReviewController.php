@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Errors\ApiException;
 use App\Repositories\ReviewRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -23,7 +24,7 @@ class ReviewController
         $movieId = (int) $args['id'];
 
         if (!$this->reviews->movieExists($movieId)) {
-            return $this->error($response, 404, "Movie with id $movieId not found");
+            throw ApiException::notFound("Movie with id $movieId not found");
         }
 
         $query = $request->getQueryParams();
@@ -44,7 +45,7 @@ class ReviewController
         if (isset($query['minRating'])) {
             $min = filter_var($query['minRating'], FILTER_VALIDATE_INT);
             if ($min === false || $min < 1 || $min > 10) {
-                $errors['minRating'] = 'must be a whole number from 1 to 10';
+                $errors[] = ['field' => 'minRating', 'message' => 'must be a whole number from 1 to 10'];
             } else {
                 $filters['minRating'] = $min;
             }
@@ -53,14 +54,14 @@ class ReviewController
         if (isset($query['userId'])) {
             $uid = filter_var($query['userId'], FILTER_VALIDATE_INT);
             if ($uid === false || $uid < 1) {
-                $errors['userId'] = 'must be a positive whole number';
+                $errors[] = ['field' => 'userId', 'message' => 'must be a positive whole number'];
             } else {
                 $filters['userId'] = $uid;
             }
         }
 
         if ($errors) {
-            return $this->error($response, 422, 'Validation failed', $errors);
+            throw ApiException::validation($errors);
         }
 
         // 3. Query: total first (for metadata), then the page itself
@@ -84,39 +85,36 @@ class ReviewController
         $movieId = (int) $args['id'];
 
         if (!$this->reviews->movieExists($movieId)) {
-            return $this->error($response, 404, "Movie with id $movieId not found");
+            throw ApiException::notFound("Movie with id $movieId not found");
         }
 
-        // 1. Malformed or non-object JSON -> 400
-        $input = json_decode((string) $request->getBody(), true);
-        if (!is_array($input)) {
-            return $this->error($response, 400, 'Request body must be a valid JSON object');
-        }
+        // 1. Broken JSON -> 400 (JsonException is turned into a 400 by the ErrorHandler)
+        $input = $this->readJsonObject($request);
 
         // 2. Validate every field and collect ALL errors -> 422
         $errors = [];
 
         $userId = $input['userId'] ?? null;
         if (!is_int($userId) || $userId < 1) {
-            $errors['userId'] = 'is required and must be a positive whole number';
+            $errors[] = ['field' => 'userId', 'message' => 'is required and must be a positive whole number'];
         } elseif (!$this->reviews->userExists($userId)) {
-            $errors['userId'] = "user $userId does not exist";
+            $errors[] = ['field' => 'userId', 'message' => "user $userId does not exist"];
         }
 
         $rating = $input['rating'] ?? null;
         if (!is_int($rating) || $rating < 1 || $rating > 10) {
-            $errors['rating'] = 'is required and must be a whole number from 1 to 10';
+            $errors[] = ['field' => 'rating', 'message' => 'is required and must be a whole number from 1 to 10'];
         }
 
         $body = $input['body'] ?? null;
         if (!is_string($body) || trim($body) === '') {
-            $errors['body'] = 'is required and must be a non-empty string';
+            $errors[] = ['field' => 'body', 'message' => 'is required and must be a non-empty string'];
         } elseif (mb_strlen($body) > self::MAX_BODY_LENGTH) {
-            $errors['body'] = 'must be at most ' . self::MAX_BODY_LENGTH . ' characters';
+            $errors[] = ['field' => 'body', 'message' => 'must be at most ' . self::MAX_BODY_LENGTH . ' characters'];
         }
 
         if ($errors) {
-            return $this->error($response, 422, 'Validation failed', $errors);
+            throw ApiException::validation($errors);
         }
 
         // 3. Insert, then return the created review with 201 + Location
@@ -135,32 +133,29 @@ class ReviewController
 
         // 1. 404 if the review does not exist
         if ($this->reviews->findById($id) === null) {
-            return $this->error($response, 404, "Review with id $id not found");
+            throw ApiException::notFound("Review with id $id not found");
         }
 
-        // 2. Malformed or non-object JSON -> 400
-        $input = json_decode((string) $request->getBody(), true);
-        if (!is_array($input)) {
-            return $this->error($response, 400, 'Request body must be a valid JSON object');
-        }
+        // 2. Broken JSON -> 400
+        $input = $this->readJsonObject($request);
 
         // 3. Validate every field and collect ALL errors -> 422
         $errors = [];
 
         $rating = $input['rating'] ?? null;
         if (!is_int($rating) || $rating < 1 || $rating > 10) {
-            $errors['rating'] = 'is required and must be a whole number from 1 to 10';
+            $errors[] = ['field' => 'rating', 'message' => 'is required and must be a whole number from 1 to 10'];
         }
 
         $body = $input['body'] ?? null;
         if (!is_string($body) || trim($body) === '') {
-            $errors['body'] = 'is required and must be a non-empty string';
+            $errors[] = ['field' => 'body', 'message' => 'is required and must be a non-empty string'];
         } elseif (mb_strlen($body) > self::MAX_BODY_LENGTH) {
-            $errors['body'] = 'must be at most ' . self::MAX_BODY_LENGTH . ' characters';
+            $errors[] = ['field' => 'body', 'message' => 'must be at most ' . self::MAX_BODY_LENGTH . ' characters'];
         }
 
         if ($errors) {
-            return $this->error($response, 422, 'Validation failed', $errors);
+            throw ApiException::validation($errors);
         }
 
         // 4. Update, then return the updated review
@@ -176,10 +171,23 @@ class ReviewController
         $review = $this->reviews->findById($id);
 
         if ($review === null) {
-            return $this->error($response, 404, "Review with id $id not found");
+            throw ApiException::notFound("Review with id $id not found");
         }
 
         return $this->json($response, $review);
+    }
+
+    // Decode the request body. Broken JSON throws JsonException (-> 400 in the ErrorHandler).
+    // Valid JSON that is not an object (e.g. 5 or "text") is rejected here with a 400.
+    private function readJsonObject(Request $request): array
+    {
+        $input = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+
+        if (!is_array($input) || array_is_list($input) && $input !== []) {
+            throw ApiException::badRequest('Request body must be a JSON object');
+        }
+
+        return $input;
     }
 
     private function json(Response $response, array $payload, int $status = 200): Response
@@ -190,15 +198,5 @@ class ReviewController
         return $response
             ->withHeader('Content-Type', 'application/json')
             ->withStatus($status);
-    }
-
-    // Same shape as the existing error handler: {"error":{"status","message"[,"details"]}}
-    private function error(Response $response, int $status, string $message, array $details = []): Response
-    {
-        $error = ['status' => $status, 'message' => $message];
-        if ($details) {
-            $error['details'] = $details;
-        }
-        return $this->json($response, ['error' => $error], $status);
     }
 }

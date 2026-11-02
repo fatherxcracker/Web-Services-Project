@@ -11,7 +11,7 @@ info:
     **Status**
     - IMPLEMENTED: `GET /v1/movies`, `GET /v1/movies/{id}` (Build 1).
     - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
-      `POST /v1/movies/{id}/reviews` (validation), `PUT`/`GET /v1/reviews/{id}`.
+      `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT /v1/reviews/{id}`.
     - IMPLEMENTED (Lab 6 Part 4): `GET`/`POST /v1/users/{userId}/watchlist`,
       `GET`/`PUT /v1/users/{userId}/watchlist/{movieId}`.
     - PLANNED: every operation tagged **Planned** below. They are documented for
@@ -131,7 +131,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '500':
@@ -181,7 +183,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '422':
@@ -193,9 +197,12 @@ paths:
               example:
                 error:
                   status: 422
+                  code: VALIDATION_FAILED
                   message: Validation failed
+                  requestId: c470fd91978a4149
                   details:
-                    minRating: must be a whole number from 1 to 10
+                    - field: minRating
+                      message: must be a whole number from 1 to 10
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -232,7 +239,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Review'
         '400':
-          description: Body is not valid JSON (or not a JSON object)
+          description: Body is not valid JSON, or is valid JSON but not an object
           content:
             application/json:
               schema:
@@ -240,7 +247,9 @@ paths:
               example:
                 error:
                   status: 400
-                  message: Request body must be a valid JSON object
+                  code: BAD_REQUEST
+                  message: Request body is not valid JSON
+                  requestId: c470fd91978a4149
         '404':
           description: No movie with this id
           content:
@@ -250,7 +259,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '415':
@@ -264,10 +275,14 @@ paths:
               example:
                 error:
                   status: 422
+                  code: VALIDATION_FAILED
                   message: Validation failed
+                  requestId: c470fd91978a4149
                   details:
-                    rating: is required and must be a whole number from 1 to 10
-                    body: is required and must be a non-empty string
+                    - field: rating
+                      message: is required and must be a whole number from 1 to 10
+                    - field: body
+                      message: is required and must be a non-empty string
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -301,7 +316,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Review with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '500':
@@ -340,7 +357,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Review'
         '400':
-          description: Body is not valid JSON (or not a JSON object)
+          description: Body is not valid JSON, or is valid JSON but not an object
           content:
             application/json:
               schema:
@@ -348,7 +365,9 @@ paths:
               example:
                 error:
                   status: 400
-                  message: Request body must be a valid JSON object
+                  code: BAD_REQUEST
+                  message: Request body is not valid JSON
+                  requestId: c470fd91978a4149
         '404':
           description: No review with this id
           content:
@@ -358,7 +377,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Review with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '415':
@@ -372,9 +393,12 @@ paths:
               example:
                 error:
                   status: 422
+                  code: VALIDATION_FAILED
                   message: Validation failed
+                  requestId: c470fd91978a4149
                   details:
-                    rating: is required and must be a whole number from 1 to 10
+                    - field: rating
+                      message: is required and must be a whole number from 1 to 10
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -425,7 +449,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: User with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '422':
@@ -476,7 +502,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: User with id 9999 not found
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '409':
@@ -488,7 +516,9 @@ paths:
               example:
                 error:
                   status: 409
+                  code: CONFLICT
                   message: Movie 3 is already on the watchlist of user 1
+                  requestId: c470fd91978a4149
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
@@ -503,7 +533,7 @@ paths:
       summary: Get one watchlist item
       parameters:
         - $ref: '#/components/parameters/UserId'
-        - $ref: '#/components/parameters/MovieId2'
+        - $ref: '#/components/parameters/WatchMovieId'
       responses:
         '200':
           description: The item exists
@@ -520,7 +550,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Movie 9999 is not on the watchlist of user 1
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '500':
@@ -533,7 +565,7 @@ paths:
       description: Replaces the `status` of an existing item. `status` is required.
       parameters:
         - $ref: '#/components/parameters/UserId'
-        - $ref: '#/components/parameters/MovieId2'
+        - $ref: '#/components/parameters/WatchMovieId'
       requestBody:
         required: true
         content:
@@ -560,7 +592,9 @@ paths:
               example:
                 error:
                   status: 404
+                  code: NOT_FOUND
                   message: Movie 9999 is not on the watchlist of user 1
+                  requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '415':
@@ -634,7 +668,7 @@ components:
         type: integer
         minimum: 1
         maximum: 10
-    MovieId2:
+    WatchMovieId:
       name: movieId
       in: path
       required: true
@@ -686,7 +720,9 @@ components:
           example:
             error:
               status: 406
+              code: NOT_ACCEPTABLE
               message: Not Acceptable. This API only provides application/json.
+              requestId: c470fd91978a4149
     UnsupportedMediaType:
       description: The request body is not application/json
       content:
@@ -696,9 +732,11 @@ components:
           example:
             error:
               status: 415
+              code: UNSUPPORTED_MEDIA_TYPE
               message: Unsupported Media Type. Please send application/json.
+              requestId: c470fd91978a4149
     BadRequest:
-      description: Body is not valid JSON (or not a JSON object)
+      description: Body is not valid JSON, or is valid JSON but not an object
       content:
         application/json:
           schema:
@@ -706,7 +744,9 @@ components:
           example:
             error:
               status: 400
-              message: Request body must be a valid JSON object
+              code: BAD_REQUEST
+              message: Request body is not valid JSON
+              requestId: c470fd91978a4149
     ValidationFailed:
       description: One or more fields or filters are invalid
       content:
@@ -716,9 +756,12 @@ components:
           example:
             error:
               status: 422
+              code: VALIDATION_FAILED
               message: Validation failed
+              requestId: c470fd91978a4149
               details:
-                status: 'is required and must be one of: planned, watching, watched'
+                - field: status
+                  message: 'is required and must be one of: planned, watching, watched'
     ServerError:
       description: Unexpected server or database error
       content:
@@ -728,7 +771,9 @@ components:
           example:
             error:
               status: 500
+              code: INTERNAL_ERROR
               message: Internal server error
+              requestId: d347b273dcddaf17
 
   schemas:
     Movie:
@@ -935,20 +980,39 @@ components:
 
     Error:
       type: object
+      description: |
+        Every error uses this shape. Stack traces and PHP warnings are never
+        returned; the requestId matches the server log line for the request
+        and is also sent in the X-Request-Id header.
       required: [error]
       properties:
         error:
           type: object
-          required: [status, message]
+          required: [status, code, message, requestId]
           properties:
             status:
               type: integer
               example: 404
+            code:
+              type: string
+              enum: [BAD_REQUEST, NOT_FOUND, METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, CONFLICT, UNSUPPORTED_MEDIA_TYPE, VALIDATION_FAILED, INTERNAL_ERROR]
+              example: NOT_FOUND
             message:
               type: string
               example: Movie with id 9999 not found
+            requestId:
+              type: string
+              example: c470fd91978a4149
             details:
-              type: object
-              description: Per-field validation messages (422 only)
-              additionalProperties:
-                type: string
+              type: array
+              description: Only for 422. One entry per invalid field.
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field:
+                    type: string
+                    example: rating
+                  message:
+                    type: string
+                    example: must be between 1 and 10
