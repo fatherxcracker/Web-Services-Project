@@ -6,5 +6,6 @@ define('DB_NAME', 'cinecritique');
 define('DB_USER', 'root');
 define('DB_PASS', '');
 
-// when we do build 2 we will put APIKEY here
+// TMDB API key (free): sign up at themoviedb.org, then Settings -> API -> "API Key".
+// Leave it empty to run without TMDB; the API then reports TMDB as "not_configured".
 define('TMDB_API_KEY', '');
