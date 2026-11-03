@@ -12,7 +12,9 @@ use Throwable;
 //   - a title is matched on (tmdb_id, type): TMDB numbers movies and series separately,
 //     so movie 1396 and series 1396 are different titles
 //   - new titles are inserted; titles we already have are NEVER overwritten,
-//     only their empty fields (poster, synopsis, genre, year) are filled in
+//     only their empty fields (poster, synopsis, genre, year, runtime) are filled in
+//   - TMDB's lists don't include runtimes, so imported titles start without one;
+//     refreshExisting() fetches each title's details to fill them in
 //   - every value is cut to the size of its column and goes in as an SQL parameter
 //   - each page is one transaction, so a failure never leaves half a page behind
 final class TmdbImporter
@@ -69,15 +71,17 @@ final class TmdbImporter
         return $counts;
     }
 
-    // for titles that have a tmdb_id but no poster yet (e.g. the seed movies),
-    // fetch their details and fill in the empty fields
+    // for titles that have a tmdb_id but are missing a poster or a runtime
+    // (e.g. the seed movies, or anything imported from a list), fetch their details
+    // and fill in the empty fields. One TMDB request per title.
     public function refreshExisting(callable $out): array
     {
         $counts = ['inserted' => 0, 'updated' => 0, 'unchanged' => 0, 'failed' => 0];
 
         $rows = $this->db->query(
             'SELECT movie_id, tmdb_id, type, title FROM movies
-             WHERE tmdb_id IS NOT NULL AND poster_url IS NULL ORDER BY movie_id LIMIT 500'
+             WHERE tmdb_id IS NOT NULL AND (poster_url IS NULL OR runtime_minutes IS NULL)
+             ORDER BY movie_id LIMIT 1000'
         )->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($rows as $row) {
@@ -94,6 +98,7 @@ final class TmdbImporter
                 'synopsis'  => $d['overview'],
                 'genre'     => $d['genres'][0] ?? null,
                 'year'      => $this->year($d['releaseDate']),
+                'runtime'   => $d['runtimeMinutes'],
             ]);
             $counts[$changed ? 'updated' : 'unchanged']++;
             $out("#{$row['movie_id']} {$row['title']}: " . ($changed ? 'filled in' : 'nothing to fill'));
@@ -123,6 +128,7 @@ final class TmdbImporter
                     'synopsis'  => $this->cut($item['overview'], self::MAX_SYNOPSIS),
                     'genre'     => $this->cut($item['genre'], self::MAX_GENRE),
                     'year'      => $this->year($item['releaseDate']),
+                    'runtime'   => null, // not in TMDB's lists; --refresh fills it in
                 ];
 
                 $find->execute(['tmdbId' => $item['tmdbId'], 'type' => $type]);
@@ -133,6 +139,7 @@ final class TmdbImporter
                     continue;
                 }
 
+                unset($values['runtime']); // the INSERT has runtime_minutes = NULL already
                 $insert->execute($values + [
                     'tmdbId' => $item['tmdbId'],
                     'type'   => $type,
@@ -158,7 +165,8 @@ final class TmdbImporter
                 poster_url   = COALESCE(poster_url, :posterUrl),
                 synopsis     = COALESCE(synopsis, :synopsis),
                 genre        = COALESCE(genre, :genre),
-                release_year = COALESCE(release_year, :year)
+                release_year = COALESCE(release_year, :year),
+                runtime_minutes = COALESCE(runtime_minutes, :runtime)
              WHERE movie_id = :id'
         );
         $stmt->execute([
@@ -166,6 +174,7 @@ final class TmdbImporter
             'synopsis'  => $this->cut($values['synopsis'], self::MAX_SYNOPSIS),
             'genre'     => $this->cut($values['genre'], self::MAX_GENRE),
             'year'      => $values['year'],
+            'runtime'   => $values['runtime'],
             'id'        => $movieId,
         ]);
         return $stmt->rowCount() > 0;

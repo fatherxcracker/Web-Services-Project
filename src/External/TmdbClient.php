@@ -39,6 +39,7 @@ final class TmdbClient
     private const MAX_GENRES = 10;
     private const MAX_CAST = 5;
     private const MAX_NAME = 200;
+    private const MAX_RUNTIME = 1000;    // same limit as our movies.runtime_minutes validation
     private const MAX_LIST_ITEMS = 20;   // TMDB sends 20 per page
     private const MAX_LIST_PAGE = 500;   // TMDB never serves pages beyond 500
     private const TYPES = ['movie', 'series'];
@@ -218,6 +219,22 @@ final class TmdbClient
         ];
     }
 
+    // movies: "runtime"; series: typical episode length ("episode_run_time" list, which TMDB often
+    // leaves empty, so fall back to the last aired episode's runtime). null if unknown or out of range
+    private function runtime(array $raw, string $type): ?int
+    {
+        $candidates = $type === 'series'
+            ? [($raw['episode_run_time'] ?? [])[0] ?? null, $raw['last_episode_to_air']['runtime'] ?? null]
+            : [$raw['runtime'] ?? null];
+
+        foreach ($candidates as $minutes) {
+            if (is_int($minutes) && $minutes >= 1 && $minutes <= self::MAX_RUNTIME) {
+                return $minutes;
+            }
+        }
+        return null;
+    }
+
     private function kind(string $type): string
     {
         return $type === 'series' ? 'tv' : 'movie';
@@ -278,10 +295,11 @@ final class TmdbClient
         $overview = $raw['overview'] ?? null;
 
         return [
-            'tmdbId'      => $id,
-            'title'       => $this->cut($title, self::MAX_NAME),
-            'overview'    => is_string($overview) && $overview !== '' ? $this->cut($overview, self::MAX_OVERVIEW) : null,
-            'releaseDate' => $date,
+            'tmdbId'         => $id,
+            'title'          => $this->cut($title, self::MAX_NAME),
+            'overview'       => is_string($overview) && $overview !== '' ? $this->cut($overview, self::MAX_OVERVIEW) : null,
+            'releaseDate'    => $date,
+            'runtimeMinutes' => $this->runtime($raw, $type),
             'posterUrl'   => $posterUrl,
             'voteAverage' => $voteAverage,
             'voteCount'   => $voteCount,

@@ -7,7 +7,8 @@ declare(strict_types=1);
 //   php bin/tmdb-import.php --pages=10           10 pages of each (~400 titles)
 //   php bin/tmdb-import.php --type=movie         movies only (or --type=series)
 //   php bin/tmdb-import.php --list=top_rated     top rated instead of popular
-//   php bin/tmdb-import.php --refresh            fill in posters etc. for titles that already have a tmdb_id
+//   php bin/tmdb-import.php --refresh            fill in runtimes, posters etc. for titles that already have a tmdb_id
+//                                                (one TMDB request per title: run it after an import)
 //
 // Safe to run again: titles already in the database are matched on (tmdb_id, type) and never
 // duplicated or overwritten; only their empty fields are filled in.
@@ -91,8 +92,15 @@ $summary = sprintf(
 echo $summary . "\n";
 $logger->info($requestId, 'TMDB import finished: ' . $summary);
 
-if ($total['failed'] > 0 && $total['inserted'] + $total['updated'] === 0) {
-    echo "Nothing was imported. Check TMDB_API_KEY and logs/app.log (search for {$requestId}).\n";
+$changed = $total['inserted'] + $total['updated'];
+
+if ($changed === 0 && $total['failed'] === 0) {
+    echo isset($opts['refresh']) ? "Nothing left to fill in.\n" : "Everything was already imported.\n";
+    exit(0);
+}
+if ($changed === 0) {
+    echo (isset($opts['refresh']) ? 'Nothing could be filled in' : 'Nothing was imported')
+        . ". Check TMDB_API_KEY and logs/app.log (search for {$requestId}).\n";
     exit(2);
 }
 exit(0);

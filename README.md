@@ -137,11 +137,12 @@ php bin/tmdb-import.php                    :: 5 pages of popular movies + 5 of p
 php bin/tmdb-import.php --pages=10         :: 10 pages of each (about 400); maximum 25
 php bin/tmdb-import.php --type=movie       :: movies only (or --type=series)
 php bin/tmdb-import.php --list=top_rated   :: top rated instead of popular
-php bin/tmdb-import.php --refresh          :: fill in posters for titles that already have a tmdb_id (e.g. the seed movies)
+php bin/tmdb-import.php --refresh          :: fill in runtimes and posters for titles that already have a tmdb_id
 ```
 
 - Safe to run again: titles are matched on `tmdb_id` **and** type (TMDB numbers movies and series separately), so nothing is duplicated.
-- Titles you already have are never overwritten; only empty fields (poster, synopsis, genre, year) are filled in.
+- Titles you already have are never overwritten; only empty fields (poster, synopsis, genre, year, runtime) are filled in.
+- TMDB's popular lists don't include runtimes, so run `--refresh` after an import: it fetches each title's details (one request per title, about a minute for 200 titles). Series get their typical episode length.
 - Each page is saved in one transaction. If TMDB fails partway, the pages already saved are kept and the command says where it stopped.
 - Re-importing `Database/seed.sql` deletes imported titles. Run the import again afterwards.
 
