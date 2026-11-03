@@ -135,6 +135,8 @@ Create and update need Postman (Body: raw, JSON):
 | Invalid movie | `POST /v1/movies` | `{"title":"","type":"film"}` | **422**, both fields listed |
 | Update movie | `PUT /v1/movies/12` | `{"title":"Heat","type":"movie","releaseYear":1995,"runtimeMinutes":170}` | **200**, updated movie |
 | Update unknown | `PUT /v1/movies/9999` | `{"title":"X","type":"movie"}` | **404** |
+| Delete movie | `DELETE /v1/movies/1` | none | **204**, its reviews and watchlist entries are gone too |
+| Delete unknown | `DELETE /v1/movies/9999` | none | **404** |
 
 Re-import `Database/seed.sql` afterwards to reset the data.
 

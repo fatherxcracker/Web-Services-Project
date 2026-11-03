@@ -10,7 +10,7 @@ info:
 
     **Status**
     - IMPLEMENTED: `GET /v1/movies` (paginated + filters + sorting, Build 2), `GET /v1/movies/{id}` (Build 1),
-      `POST /v1/movies` and `PUT /v1/movies/{id}` (validation, Build 2).
+      `POST /v1/movies`, `PUT /v1/movies/{id}` (validation) and `DELETE /v1/movies/{id}` (Build 2).
     - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
       `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT`/`DELETE /v1/reviews/{id}`.
     - IMPLEMENTED (Lab 6 Part 4): `GET`/`POST /v1/users/{userId}/watchlist`,
@@ -378,6 +378,36 @@ paths:
                       message: is required and must be a non-empty string
                     - field: releaseYear
                       message: must be a whole number from 1870 to 2100
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    delete:
+      tags: [Movies]
+      operationId: deleteMovie
+      summary: Delete a movie or series
+      description: |
+        Deletes the movie together with its reviews and watchlist entries, in one
+        database transaction (all or nothing). Returns **204** with an empty body.
+        Build 3 limits it to admin users.
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      responses:
+        '204':
+          description: Deleted (no body)
+        '404':
+          description: No movie with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '500':
           $ref: '#/components/responses/ServerError'
 
