@@ -216,6 +216,20 @@ class MovieController
         return $this->json($response, $this->movies->findById($id));
     }
 
+    // DELETE /v1/movies/{id}
+    // 204 No Content (empty body); 404 unknown id
+    // the movie's reviews and watchlist entries are deleted with it
+    public function delete(Request $request, Response $response, array $args): Response
+    {
+        $id = (int) $args['id'];
+
+        if (!$this->movies->delete($id)) {
+            throw ApiException::notFound("Movie with id {$id} not found");
+        }
+
+        return $response->withStatus(204);
+    }
+
     // checks every field and collects ALL problems, so the client can fix them in one go
     // returns [cleanValues, errors]
     //   required: title, type        optional (may be missing or null): the rest

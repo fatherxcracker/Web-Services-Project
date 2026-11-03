@@ -84,6 +84,7 @@ $app->get('/v1/movies', [$controller, 'list']);
 $app->get('/v1/movies/{id:[0-9]+}', [$controller, 'show']);
 $app->post('/v1/movies', [$controller, 'create']);
 $app->put('/v1/movies/{id:[0-9]+}', [$controller, 'update']);
+$app->delete('/v1/movies/{id:[0-9]+}', [$controller, 'delete']);
 
 // reviews (Lab 6 Part 4)
 $app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);

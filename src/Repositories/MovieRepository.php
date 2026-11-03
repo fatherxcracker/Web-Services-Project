@@ -98,6 +98,32 @@ class MovieRepository
         $stmt->execute($this->movieParams($movie) + ['id' => $id]);
     }
 
+    // delete a movie together with its reviews and watchlist entries
+    // (the foreign keys would block deleting the movie on its own).
+    // one transaction: either all three deletes happen, or none of them do
+    // returns false if there was no movie with this id
+    public function delete(int $id): bool
+    {
+        $db = $this->db();
+        $db->beginTransaction();
+
+        try {
+            $db->prepare('DELETE FROM watchlist_items WHERE movie_id = :id')->execute(['id' => $id]);
+            $db->prepare('DELETE FROM reviews WHERE movie_id = :id')->execute(['id' => $id]);
+
+            $stmt = $db->prepare('DELETE FROM movies WHERE movie_id = :id');
+            $stmt->execute(['id' => $id]);
+            $deleted = $stmt->rowCount() > 0;
+
+            $db->commit();
+            return $deleted;
+        } catch (\Throwable $e) {
+            // undo the partial deletes, then let the ErrorHandler return a clean 500
+            $db->rollBack();
+            throw $e;
+        }
+    }
+
     // the same 7 parameters for INSERT and UPDATE
     private function movieParams(array $movie): array
     {
