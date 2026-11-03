@@ -8,7 +8,8 @@
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
         "slim/slim": "^4.14",
-        "slim/psr7": "^1.7"
+        "slim/psr7": "^1.7",
+        "composer/ca-bundle": "^1.6"
     },
     "autoload": {
         "psr-4": {

@@ -112,6 +112,47 @@ Every request writes one line to `logs/app.log` (the folder is created automatic
 
 Every response has an `X-Request-Id` header, and error bodies include the same `requestId`. Search the log for that ID to find the request and, for a 500, the full error and stack trace.
 
+## TMDB (external movie data)
+
+`src/External/TmdbClient.php` fetches posters, cast and extra details from [TMDB](https://www.themoviedb.org/).
+
+1. Get a free API key: sign up at themoviedb.org, then **Settings > API**.
+2. Put it in `Database/config.local.php` (never committed):
+   ```php
+   define('TMDB_API_KEY', 'your-key-here');
+   ```
+3. Re-import `Database/seed.sql`: it sets the `tmdb_id` of every seed movie.
+4. Check one title from the terminal:
+   ```bat
+   php bin/tmdb-check.php 11
+   php bin/tmdb-check.php 1396 series
+   ```
+
+### Importing movies from TMDB
+
+`bin/tmdb-import.php` copies popular titles from TMDB into the `movies` table, so the app has a few hundred real movies and series instead of 11:
+
+```bat
+php bin/tmdb-import.php                    :: 5 pages of popular movies + 5 of popular series (about 200 titles)
+php bin/tmdb-import.php --pages=10         :: 10 pages of each (about 400); maximum 25
+php bin/tmdb-import.php --type=movie       :: movies only (or --type=series)
+php bin/tmdb-import.php --list=top_rated   :: top rated instead of popular
+php bin/tmdb-import.php --refresh          :: fill in posters for titles that already have a tmdb_id (e.g. the seed movies)
+```
+
+- Safe to run again: titles are matched on `tmdb_id` **and** type (TMDB numbers movies and series separately), so nothing is duplicated.
+- Titles you already have are never overwritten; only empty fields (poster, synopsis, genre, year) are filled in.
+- Each page is saved in one transaction. If TMDB fails partway, the pages already saved are kept and the command says where it stopped.
+- Re-importing `Database/seed.sql` deletes imported titles. Run the import again afterwards.
+
+**Failure policy.** The client never crashes a request. It waits at most 3 seconds, does not retry or follow redirects, ignores responses over 1 MB, only sends a validated numeric `tmdb_id`, and keeps only bounded, type-checked fields (at most 5 cast members, 10 genres, 1000-character overview). When TMDB can't be used it returns `{"status":"unavailable","reason":"..."}` with one of: `not_configured`, `no_tmdb_id`, `invalid_input`, `timeout`, `unreachable`, `unauthorized`, `not_found`, `rate_limited`, `upstream_error`, `bad_response`. Each call is logged with the request ID; the API key is never logged.
+
+**HTTPS certificates.** The client uses the `composer/ca-bundle` package to find a certificate list, so TMDB works even when `php.ini` has a missing or wrong `curl.cainfo` (common on WAMPoon). Certificates are still checked. It is installed by `composer install`.
+
+If `logs/app.log` still shows `unreachable` with `SSL certificate problem` or `error adding trust anchors`, run `composer install` and restart the terminal. As a last resort, set `curl.cainfo` and `openssl.cafile` in the `php.ini` that `php --ini` shows to the full path of a `cacert.pem` from https://curl.se/docs/caextract.html.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 ## Testing
 
 With `composer start` running, open each URL. To see the status code, press **F12**, open the **Network** tab and refresh.

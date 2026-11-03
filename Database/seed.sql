@@ -34,6 +34,22 @@ INSERT INTO movies (movie_id, type, title, release_year, runtime_minutes, genre,
 (11, 'series', 'The Sopranos',       1999,  55, 'Crime',
     'A New Jersey mob boss tries to balance his family, his crew and his therapy sessions.');
 
+-- TMDB ids, used by the TMDB client / composite endpoint (movies use /movie/{id}, series use /tv/{id})
+UPDATE movies SET tmdb_id = CASE movie_id
+    WHEN 1  THEN 11      -- Star Wars
+    WHEN 2  THEN 769     -- Goodfellas
+    WHEN 3  THEN 1422    -- The Departed
+    WHEN 4  THEN 73      -- American History X
+    WHEN 5  THEN 238     -- The Godfather
+    WHEN 6  THEN 98      -- Gladiator
+    WHEN 7  THEN 429200  -- Good Time
+    WHEN 8  THEN 9614    -- Happy Gilmore
+    WHEN 9  THEN 38365   -- Grown Ups
+    WHEN 10 THEN 1396    -- Breaking Bad (tv)
+    WHEN 11 THEN 1398    -- The Sopranos (tv)
+END
+WHERE movie_id BETWEEN 1 AND 11;
+
 INSERT INTO reviews (movie_id, user_id, rating, body) VALUES
 (1,  1, 9,  'Still holds up. The trench run is perfect.'),
 (1,  2, 8,  'Classic adventure, great score.'),
