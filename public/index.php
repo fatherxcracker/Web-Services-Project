@@ -39,9 +39,14 @@ set_error_handler(function (int $severity, string $message, string $file, int $l
 // so send a plain JSON 500 instead of a blank page
 register_shutdown_function(function (): void {
     $err = error_get_last();
-    if ($err !== null && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)&& !headers_sent()) {
-        http_response_code(500);
-        header('Content-Type: application/json');
+    if ($err === null || !in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        return;
+    }
+    // our error handler would turn any warning raised here into a second fatal error
+    restore_error_handler();
+    if (!headers_sent()) {
+        // header() with a status code works even when PHP already set one (http_response_code() warns in PHP 8.5)
+        header('Content-Type: application/json', true, 500);
         echo json_encode(['error' => ['status' => 500, 'code' => 'INTERNAL_ERROR', 'message' => 'Internal server error']]);
     }
 });
