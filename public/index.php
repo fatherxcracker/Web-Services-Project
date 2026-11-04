@@ -9,6 +9,7 @@ use App\Errors\ErrorHandler;
 use App\External\TmdbClient;
 use App\Logging\Logger;
 use App\Middleware\ContentNegotiationMiddleware;
+use App\Middleware\CorsMiddleware;
 use App\Middleware\RequestIdMiddleware;
 use App\Middleware\RequestLoggingMiddleware;
 use App\Repositories\MovieRepository;
@@ -60,8 +61,9 @@ $app = AppFactory::create();
 $logger = new Logger();   // writes to logs/app.log
 
 // middleware runs from the LAST added (outermost) to the FIRST added (innermost):
-//   RequestId -> RequestLogging -> Error handler -> ContentNegotiation -> Routing -> controller
-// so every request gets an ID first, and the logger sees the final status even for errors
+//   RequestId -> RequestLogging -> CORS -> Error handler -> ContentNegotiation -> Routing -> controller
+// so every request gets an ID first, the logger sees the final status even for errors,
+// and CORS headers are added to every answer, including errors
 $app->addRoutingMiddleware();
 
 // Content negotiation (JSON/XML output, 406 / 415). Added BEFORE the error middleware so the
@@ -71,6 +73,10 @@ $app->add(new ContentNegotiationMiddleware(new StreamFactory()));
 // global exception handler: every error becomes the same JSON shape (see src/Errors/ErrorHandler.php)
 $errorMiddleware = $app->addErrorMiddleware(false, false, false);
 $errorMiddleware->setDefaultErrorHandler(new ErrorHandler($app->getResponseFactory(), $logger));
+
+// CORS: lets the browser client in client/ (another origin, e.g. port 5500) call the API.
+// Answers OPTIONS preflight itself; allowed origins come from CORS_ALLOWED_ORIGINS (config.local.php)
+$app->add(CorsMiddleware::fromConfig($app->getResponseFactory()));
 
 // one log line per request (method, path, status, duration)
 $app->add(new RequestLoggingMiddleware($logger));

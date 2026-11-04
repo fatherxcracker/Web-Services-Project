@@ -17,7 +17,8 @@
         }
     },
     "scripts": {
-        "start": "php -S localhost:8080 -t public"
+        "start": "php -S localhost:8080 -t public",
+        "client": "php -S localhost:5500 -t client"
     },
     "config": {
         "process-timeout": 0
