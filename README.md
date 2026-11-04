@@ -60,6 +60,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── db.php               # PDO connection (db_connect)
 │   ├── schema.sql           # tables, keys, relationships
 │   ├── seed.sql             # seed data (real movies, sample reviews)
+│   ├── migrations/          # incremental SQL changes that keep your data (002 = Build 1 -> Build 2)
 │   └── empty_fixture.sql    # empty test database for the empty-list check
 ├── docs/
 │   ├── openapi.yaml         # API specification
@@ -84,6 +85,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── index.html           # dashboard: movies (James), reviews (Deven)
 │   ├── js/api.js            # fetch wrapper, error display, request log
 │   ├── js/movies.js         # movies list, form, delete
+│   ├── js/reviews.js        # reviews list, form, delete
 │   └── css/style.css
 ├── composer.json
 └── README.md
@@ -100,7 +102,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 
 ### Running the project
 
-1. **Set up the database (first time only).** Start MariaDB in WAMPoon, open phpMyAdmin, and use **Import** to load `Database/schema.sql`, then `Database/seed.sql`.
+1. **Set up the database (first time only).** Start MariaDB in WAMPoon, open phpMyAdmin, and use **Import** to load `Database/schema.sql`, then `Database/seed.sql`. Already have a Build 1 database with data? See [Database: migration and reseed](#database-migration-and-reseed).
 2. **Install and start:**
 
    ```bat
@@ -120,6 +122,23 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 | Login and access control | Planned for Build 3. See [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md) |
 
 Build 1 checks and the relational model are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md). What Build 2 delivers, how to check each requirement and what moves to Build 3 are in [docs/BUILD2_HANDOFF.md](docs/BUILD2_HANDOFF.md). Roles, ownership, public/private routes and the planned login are in [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md).
+
+### Database: migration and reseed
+
+Build 2 changed the database in two ways:
+
+| Change | Where |
+|---|---|
+| New column `watchlist_items.status` (`planned`, `watching` or `watched`; default `planned`) | `Database/schema.sql` |
+| TMDB ids (`movies.tmdb_id`) for the seed titles 1 to 11 | `Database/seed.sql` |
+
+**Option A: migrate and keep your data** (you have a Build 1 database). In phpMyAdmin, select the `cinecritique` database, click **Import** and choose `Database/migrations/002_watchlist_status_and_tmdb_ids.sql`. It adds the column only if it is missing and fills only empty TMDB ids, so it is safe to run more than once.
+
+**Option B: reseed from scratch** (this deletes all data). In phpMyAdmin, drop every table in `cinecritique`, then **Import** `Database/schema.sql` and after it `Database/seed.sql`, in that order. Afterwards reload the real titles with `php bin/tmdb-import.php` and `php bin/tmdb-import.php --refresh`.
+
+Check: `GET /v1/users/1/watchlist` returns items with a `status`, and `GET /v1/movies/1/details` shows TMDB data once a `TMDB_API_KEY` is set.
+
+Scheduled for Build 3: a database `CHECK` on the review rating, `UNIQUE(user_id, movie_id)` on reviews (with a 409 response) and a `created_at` column.
 
 ## Logs
 
@@ -141,7 +160,7 @@ Every response has an `X-Request-Id` header, and error bodies include the same `
    ```php
    define('TMDB_API_KEY', 'your-key-here');
    ```
-3. Re-import `Database/seed.sql`: it sets the `tmdb_id` of every seed movie.
+3. Make sure the seed movies have their `tmdb_id`: run migration 002 or reseed (see [Database: migration and reseed](#database-migration-and-reseed)).
 4. Check one title from the terminal:
    ```bat
    php bin/tmdb-check.php 11
@@ -211,7 +230,13 @@ Then open http://localhost:5500.
 | (b) Form | **Add** (`POST`) or **Edit** (`PUT`) a movie. The browser checks the same limits as the API first, and nothing is sent if a field is wrong. Tick **"Skip browser checks"** to send bad data anyway: the API's **422** `details` are then shown on each field and in a red box with the request ID. |
 | (c) Delete | A **Delete** button on every row (click twice: Delete, then Confirm?) sends `DELETE /v1/movies/{id}` and shows the 204 |
 
-The **Request log** at the bottom lists every call with its status and `X-Request-Id`. The Reviews section is Deven's (#38).
+| Part | Reviews section (Deven) |
+|---|---|
+| (a) List | Pick a movie, then `GET /v1/movies/{id}/reviews` with **min rating** and **user ID** filters, 5 per page, and **Previous/Next** buttons (this endpoint returns page numbers, not links) |
+| (b) Form | **Add** (`POST /v1/movies/{id}/reviews`) or **Edit** (`PUT /v1/reviews/{id}`; the author can't be changed). The browser checks user, rating 1 to 10 and text first; **"Skip browser checks"** sends bad data so the API's **422** field errors appear |
+| (c) Delete | A **Delete** button on every review (Delete, then Confirm?) sends `DELETE /v1/reviews/{id}` and shows the 204 |
+
+The **Request log** at the bottom lists every call with its status and `X-Request-Id`.
 
 **CORS rules** (only for `/v1/...`):
 - Allowed origins: `http://localhost:5500` and `http://127.0.0.1:5500`. To change them, add `define('CORS_ALLOWED_ORIGINS', 'http://localhost:5500,http://my-site.test');` to `Database/config.local.php`. Other origins are never allowed, and `*` is not used.
