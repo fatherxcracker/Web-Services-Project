@@ -44,6 +44,7 @@ composer start                     :: http://localhost:8080
 | **Shared policy, errors, logging** | `RequestIdMiddleware`, `RequestLoggingMiddleware`, `ErrorHandler` + `ApiException`; one error shape `{"error":{status,code,message,requestId,details?}}`; PHP warnings become clean 500s; parameterized SQL, allowlisted `ORDER BY` | `logs/app.log` (one line per request, matching `X-Request-Id`); consumer section 4 |
 | **Representation and negotiation** | JSON (default) and XML output on every route via `Accept` with q-values; 406 and 415; `Vary: Accept` | [FORMATS.md](FORMATS.md) has the input/output matrix and the semantic-consistency check; consumer section 5 |
 | **Composite service and consumer** | `GET /v1/movies/{id}/details` = our movie + latest reviews + live TMDB (cast, rating, poster). 3 s timeout, 1 MB cap, validated numeric id, failure policy `{"status":"unavailable","reason":...}` with 200 | **PHP:** `php bin/consumer.php` (section 2). **JS:** `movie.html?id=1` shows the poster, cast and TMDB rating |
+| **Client layer** (Exercise 4: CORS + `client/` dashboard) | `CorsMiddleware` (preflight 204, origin allowlist, exposed `Location`/`X-Request-Id`); `client/` dashboard on its own origin with movies (a) filtered, paginated list with Previous/Next, (b) POST/PUT form with browser checks + the API's 422 shown per field, (c) Delete button | `composer start` + `composer client`, open http://localhost:5500; README "Client dashboard". The reviews section is Deven's (#38) |
 | **Security preparation and progress evidence** | Roles, ownership, public/private routes, login approach | [SECURITY_PLAN.md](SECURITY_PLAN.md); `x-build3-access` on every operation in [openapi.yaml](openapi.yaml); this file |
 
 ## 3. Endpoint status
@@ -80,7 +81,7 @@ The full contract is in `docs/openapi.yaml` (version `1.2.0-build2`). Both `open
 |---|---|---|
 | Schema migration 002 + reseed instructions | #35 Deven | incremental script instead of re-importing `schema.sql` |
 | List page filter and sort controls + Prev/Next | #37 Deven | the API already supports them; only the page is missing |
-| Write, edit and delete a review on the movie page | #38 Deven | endpoints done |
+| Write, edit and delete a review on the movie page, **and the Reviews section of `client/`** (Exercise 4: list with `minRating` filter + Previous/Next, POST/PUT form with browser checks + 422, Delete button) | #38 Deven | endpoints and CORS done; the spot is marked in `client/index.html` |
 | Watchlist page + "Add to watchlist" + "Acting as" selector | #39 Deven | "Acting as" is temporary until login |
 | JS consumer polish (poster and cast) | #40 Deven | the basic version is already on `movie.html` via `/details` |
 | Postman collection + regression checks | #41 Deven | can mirror `bin/consumer.php` |

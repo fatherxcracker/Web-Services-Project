@@ -11,6 +11,7 @@ What Build 2 already does safely (kept in Build 3):
 - Secrets (`DB_PASS`, `TMDB_API_KEY`) live in `Database/config.local.php`, which is git-ignored. The TMDB key is redacted from logs and never returned.
 - TMDB calls have a 3 s timeout, a 1 MB cap, no redirects, and only a validated numeric `tmdb_id` goes upstream.
 - The pages escape all API data before inserting it into HTML (`esc()` in `public/assets/app.js`).
+- CORS only allows listed origins (`CORS_ALLOWED_ORIGINS`, by default the `client/` dashboard on port 5500), never `*`. `Authorization` is already an allowed header, ready for Build 3 tokens.
 
 ---
 

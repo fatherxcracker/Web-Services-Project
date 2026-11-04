@@ -76,10 +76,15 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── Controllers/         # movies, movie details, reviews, watchlist
 │   ├── Repositories/        # SQL for each table
 │   ├── External/            # TMDB client and importer
-│   ├── Middleware/          # request ID, logging, content negotiation
+│   ├── Middleware/          # request ID, logging, CORS, content negotiation
 │   ├── Errors/              # ApiException + global error handler
 │   ├── Http/                # Accept parsing, XML encoder
 │   └── Logging/             # logs/app.log writer
+├── client/                  # separate JS client (other origin, uses CORS)
+│   ├── index.html           # dashboard: movies (James), reviews (Deven)
+│   ├── js/api.js            # fetch wrapper, error display, request log
+│   ├── js/movies.js         # movies list, form, delete
+│   └── css/style.css
 ├── composer.json
 └── README.md
 ```
@@ -186,6 +191,35 @@ php bin/tmdb-import.php --refresh          :: fill in runtimes and posters for t
 If `logs/app.log` still shows `unreachable` with `SSL certificate problem` or `error adding trust anchors`, run `composer install` and restart the terminal. As a last resort, set `curl.cainfo` and `openssl.cafile` in the `php.ini` that `php --ini` shows to the full path of a `cacert.pem` from https://curl.se/docs/caextract.html.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## Client dashboard (`client/`) and CORS
+
+`client/` is a separate HTML/JavaScript app that uses the API from **another origin**, like any outside website would. Because of that, the browser only lets it in because the API sends CORS headers (`src/Middleware/CorsMiddleware.php`).
+
+Run the API and the client in two terminals:
+
+```bat
+composer start     :: API    -> http://localhost:8080
+composer client    :: client -> http://localhost:5500
+```
+
+Then open http://localhost:5500.
+
+| Part | Movies section (James) |
+|---|---|
+| (a) List | `GET /v1/movies` with title, type and genre filters, sort and order, 10 per page, and **Previous/Next** buttons that follow the API's `links` (so filters stay applied) |
+| (b) Form | **Add** (`POST`) or **Edit** (`PUT`) a movie. The browser checks the same limits as the API first, and nothing is sent if a field is wrong. Tick **"Skip browser checks"** to send bad data anyway: the API's **422** `details` are then shown on each field and in a red box with the request ID. |
+| (c) Delete | A **Delete** button on every row (click twice: Delete, then Confirm?) sends `DELETE /v1/movies/{id}` and shows the 204 |
+
+The **Request log** at the bottom lists every call with its status and `X-Request-Id`. The Reviews section is Deven's (#38).
+
+**CORS rules** (only for `/v1/...`):
+- Allowed origins: `http://localhost:5500` and `http://127.0.0.1:5500`. To change them, add `define('CORS_ALLOWED_ORIGINS', 'http://localhost:5500,http://my-site.test');` to `Database/config.local.php`. Other origins are never allowed, and `*` is not used.
+- **Preflight** (`OPTIONS` with `Origin` and `Access-Control-Request-Method`) is answered with **204** and `Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS`, `Access-Control-Allow-Headers: Accept, Content-Type, X-Request-Id, Authorization` and `Access-Control-Max-Age: 600`. A preflight from another origin gets **403**.
+- Every answer to an allowed origin, including errors, has `Access-Control-Allow-Origin: <that origin>`, `Access-Control-Expose-Headers: Location, X-Request-Id` (so the client can read them) and `Vary: Origin`.
+- Requests without an `Origin` header (the pages in `public/`, curl, `bin/consumer.php`) are unchanged.
+
+**Check that CORS blocks other origins:** run `php -S localhost:5501 -t client` and open http://localhost:5501. The list shows *"Could not reach the API… is this page's origin allowed by CORS?"*, and the browser console (F12) shows the CORS error.
 
 ## PHP consumer
 
