@@ -64,7 +64,9 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 ├── docs/
 │   ├── openapi.yaml         # API specification
 │   ├── FORMATS.md           # JSON/XML content negotiation
-│   └── BUILD1_HANDOFF.md    # Build 1 checks, endpoint status, next tasks
+│   ├── SECURITY_PLAN.md     # roles, ownership, public/private routes, login (Build 3)
+│   ├── BUILD1_HANDOFF.md    # Build 1 checks
+│   └── BUILD2_HANDOFF.md    # Build 2 requirement -> evidence, what moves to Build 3
 ├── public/                  # web root
 │   ├── index.php            # Slim entry point + routes
 │   ├── movies.html          # movie list page
@@ -108,9 +110,11 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 | `GET /v1/movies` | Implemented (Build 1) |
 | `GET /v1/movies/{id}` | Implemented (Build 1) |
 | `GET /v1/movies/{id}/details` | Implemented (Build 2): movie + latest reviews + live TMDB data |
-| Reviews, watchlists, auth | Planned. See [docs/openapi.yaml](docs/openapi.yaml) |
+| `POST`/`PUT`/`DELETE /v1/movies` | Implemented (Build 2) |
+| Reviews and watchlists | Implemented (Lab 6 Part 4) |
+| Login and access control | Planned for Build 3. See [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md) |
 
-Build 1 checks, the relational model and the Build 2/3 tasks are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md).
+Build 1 checks and the relational model are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md). What Build 2 delivers, how to check each requirement and what moves to Build 3 are in [docs/BUILD2_HANDOFF.md](docs/BUILD2_HANDOFF.md). Roles, ownership, public/private routes and the planned login are in [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md).
 
 ## Logs
 
