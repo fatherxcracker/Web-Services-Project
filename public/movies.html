@@ -21,7 +21,53 @@
 <main class="container">
     <h1 class="h3 mb-3"><span class="text-cc">|</span> Movies &amp; Series</h1>
 
-    <div id="status" class="text-secondary">Loading…</div>
+    <form id="list-filters" class="card p-3 mb-3 row g-2 flex-row align-items-end mx-0">
+        <div class="col-sm-4">
+            <label class="form-label small mb-1" for="f-q">Title contains</label>
+            <input class="form-control form-control-sm" id="f-q" name="q" maxlength="100" placeholder="e.g. star">
+        </div>
+        <div class="col-sm-2">
+            <label class="form-label small mb-1" for="f-type">Type</label>
+            <select class="form-select form-select-sm" id="f-type" name="type">
+                <option value="">All</option>
+                <option value="movie">Movie</option>
+                <option value="series">Series</option>
+            </select>
+        </div>
+        <div class="col-sm-3">
+            <label class="form-label small mb-1" for="f-genre">Genre</label>
+            <input class="form-control form-control-sm" id="f-genre" name="genre" maxlength="100" placeholder="e.g. Crime">
+        </div>
+        <div class="col-sm-3">
+            <label class="form-label small mb-1" for="f-from">Year from / to</label>
+            <div class="input-group input-group-sm">
+                <input class="form-control" id="f-from" name="yearFrom" type="number" placeholder="1990">
+                <input class="form-control" id="f-to" name="yearTo" type="number" placeholder="2010">
+            </div>
+        </div>
+        <div class="col-sm-3">
+            <label class="form-label small mb-1" for="f-sort">Sort by</label>
+            <select class="form-select form-select-sm" id="f-sort" name="sort">
+                <option value="id">ID</option>
+                <option value="title">Title</option>
+                <option value="year">Year</option>
+                <option value="rating">Rating</option>
+            </select>
+        </div>
+        <div class="col-sm-2">
+            <label class="form-label small mb-1" for="f-order">Order</label>
+            <select class="form-select form-select-sm" id="f-order" name="order">
+                <option value="asc">Ascending</option>
+                <option value="desc">Descending</option>
+            </select>
+        </div>
+        <div class="col-sm-4 d-flex gap-2">
+            <button class="btn btn-cc btn-sm px-3" type="submit">Apply</button>
+            <button class="btn btn-outline-light btn-sm" type="reset">Clear</button>
+        </div>
+    </form>
+
+    <div id="status" class="mb-2"></div>
 
     <table class="table table-dark table-hover align-middle d-none" id="movie-table">
         <thead>
@@ -29,11 +75,16 @@
         </thead>
         <tbody></tbody>
     </table>
+
+    <div class="d-flex justify-content-between mb-5">
+        <button class="btn btn-outline-light btn-sm" id="list-prev" disabled>&larr; Previous</button>
+        <button class="btn btn-outline-light btn-sm" id="list-next" disabled>Next &rarr;</button>
+    </div>
 </main>
 
 <script src="assets/app.js"></script>
 <script>
-    loadMovieList();
+    initMovieList();
 </script>
 </body>
 </html>
