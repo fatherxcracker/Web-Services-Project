@@ -103,6 +103,19 @@ class ReviewRepository {
     }
 
 
+    //newest reviews of a movie first (used by GET /v1/movies/{id}/details)
+    public function findLatestByMovieId(int $movieId, int $limit): array {
+
+        $stmt = $this->db()->prepare(self::SELECT . ' WHERE r.movie_id = :movieId ORDER BY r.review_id DESC LIMIT :limit');
+        $stmt->bindValue(':movieId', $movieId, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return array_map([$this, 'toPublic'], $stmt->fetchAll());
+
+    }
+
+
     //check if movie exists
     public function movieExists(int $movieId): bool {
 

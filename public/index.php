@@ -2,9 +2,11 @@
 declare(strict_types=1);
 
 use App\Controllers\MovieController;
+use App\Controllers\MovieDetailsController;
 use App\Controllers\ReviewController;
 use App\Controllers\WatchlistController;
 use App\Errors\ErrorHandler;
+use App\External\TmdbClient;
 use App\Logging\Logger;
 use App\Middleware\ContentNegotiationMiddleware;
 use App\Middleware\RequestIdMiddleware;
@@ -79,6 +81,11 @@ $app->add(new RequestIdMiddleware());
 $controller = new MovieController(new MovieRepository(db_connect(...)));
 $reviews = new ReviewController(new ReviewRepository(db_connect(...)));
 $watchlist = new WatchlistController(new WatchlistRepository(db_connect(...)));
+$details = new MovieDetailsController(
+    new MovieRepository(db_connect(...)),
+    new ReviewRepository(db_connect(...)),
+    TmdbClient::fromConfig($logger)
+);
 
 // movie list page
 $app->get('/', fn (Request $req, Response $res) =>
@@ -90,6 +97,9 @@ $app->get('/v1/movies/{id:[0-9]+}', [$controller, 'show']);
 $app->post('/v1/movies', [$controller, 'create']);
 $app->put('/v1/movies/{id:[0-9]+}', [$controller, 'update']);
 $app->delete('/v1/movies/{id:[0-9]+}', [$controller, 'delete']);
+
+// composite: our movie + latest reviews + live TMDB data in one response
+$app->get('/v1/movies/{id:[0-9]+}/details', [$details, 'show']);
 
 // reviews (Lab 6 Part 4)
 $app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);
