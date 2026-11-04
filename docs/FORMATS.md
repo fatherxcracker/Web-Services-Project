@@ -42,6 +42,7 @@ Every `/v1` response has `Vary: Accept` (and `X-Request-Id`).
 |---|---|---|---|---|
 | `GET /v1/movies` | Yes | Yes | n/a | n/a |
 | `GET /v1/movies/{id}` | Yes | Yes | n/a | n/a |
+| `GET /v1/movies/{id}/details` | Yes | Yes | n/a | n/a |
 | `GET /v1/movies/{id}/reviews` | Yes | Yes | n/a | n/a |
 | `POST /v1/movies/{id}/reviews` | Yes | Yes | Yes | Build 3 |
 | `GET /v1/reviews/{id}` | Yes | Yes | n/a | n/a |

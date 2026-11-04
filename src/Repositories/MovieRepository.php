@@ -73,6 +73,17 @@ class MovieRepository
         return $row ? $this->toPublic($row) : null;
     }
 
+    // the movie's TMDB id (null if the movie doesn't exist or was never linked to TMDB)
+    // kept out of the public movie shape; only the details endpoint needs it
+    public function findTmdbId(int $id): ?int
+    {
+        $stmt = $this->db()->prepare('SELECT tmdb_id FROM movies WHERE movie_id = :id');
+        $stmt->execute(['id' => $id]);
+        $tmdbId = $stmt->fetchColumn();
+
+        return $tmdbId === false || $tmdbId === null ? null : (int) $tmdbId;
+    }
+
     // insert a new movie; $movie holds validated values (see MovieController::validateMovie)
     // returns the new movie_id
     public function create(array $movie): int

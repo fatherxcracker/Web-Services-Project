@@ -97,6 +97,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 |---|---|
 | `GET /v1/movies` | Implemented (Build 1) |
 | `GET /v1/movies/{id}` | Implemented (Build 1) |
+| `GET /v1/movies/{id}/details` | Implemented (Build 2): movie + latest reviews + live TMDB data |
 | Reviews, watchlists, auth | Planned. See [docs/openapi.yaml](docs/openapi.yaml) |
 
 Build 1 checks, the relational model and the Build 2/3 tasks are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md).
@@ -146,6 +147,24 @@ php bin/tmdb-import.php --refresh          :: fill in runtimes and posters for t
 - Each page is saved in one transaction. If TMDB fails partway, the pages already saved are kept and the command says where it stopped.
 - Re-importing `Database/seed.sql` deletes imported titles. Run the import again afterwards.
 
+### Movie details (composite endpoint)
+
+`GET /v1/movies/{id}/details` returns everything the movie page needs in one response:
+
+```json
+{
+  "movie":   { "id": 1, "title": "Star Wars", "...": "same as GET /v1/movies/1" },
+  "reviews": { "totalItems": 2, "latest": [ { "id": 2, "rating": 8, "body": "..." } ] },
+  "tmdb":    { "status": "ok", "data": { "voteAverage": 8.2, "cast": [ ... ], "posterUrl": "...", "tmdbUrl": "..." } },
+  "links":   { "self": "/v1/movies/1/details", "movie": "/v1/movies/1", "reviews": "/v1/movies/1/reviews" }
+}
+```
+
+- Our own data always comes back. If TMDB can't be used, the response is still **200** and only the `tmdb` part changes, e.g. `{"status":"unavailable","reason":"timeout"}`.
+- An unknown movie id is **404**, and TMDB is not called.
+- `latest` holds the 3 newest reviews; the full list is paginated at `/v1/movies/{id}/reviews`.
+- `movie.html` uses this endpoint, so it shows the poster, cast, TMDB rating and latest reviews.
+
 **Failure policy.** The client never crashes a request. It waits at most 3 seconds, does not retry or follow redirects, ignores responses over 1 MB, only sends a validated numeric `tmdb_id`, and keeps only bounded, type-checked fields (at most 5 cast members, 10 genres, 1000-character overview). When TMDB can't be used it returns `{"status":"unavailable","reason":"..."}` with one of: `not_configured`, `no_tmdb_id`, `invalid_input`, `timeout`, `unreachable`, `unauthorized`, `not_found`, `rate_limited`, `upstream_error`, `bad_response`. Each call is logged with the request ID; the API key is never logged.
 
 **HTTPS certificates.** The client uses the `composer/ca-bundle` package to find a certificate list, so TMDB works even when `php.ini` has a missing or wrong `curl.cainfo` (common on WAMPoon). Certificates are still checked. It is installed by `composer install`.
@@ -168,6 +187,9 @@ With `composer start` running, open each URL. To see the status code, press **F1
 | Invalid filter | http://localhost:8080/v1/movies?type=cartoon | `VALIDATION_FAILED` with field details | 422 |
 | Sorted | http://localhost:8080/v1/movies?sort=rating&order=desc | Breaking Bad (10) first, unrated titles last | 200 |
 | Invalid sort | http://localhost:8080/v1/movies?sort=director | `sort must be one of: id, title, year, rating` | 422 |
+| Movie details | http://localhost:8080/v1/movies/1/details | `movie`, 2 `latest` reviews, `"tmdb":{"status":"ok",...}` with cast | 200 |
+| Details, no TMDB key | same URL with `TMDB_API_KEY` removed | same movie and reviews, `"tmdb":{"status":"unavailable","reason":"not_configured"}` | 200 |
+| Details, missing movie | http://localhost:8080/v1/movies/9999/details | `"Movie with id 9999 not found"` | 404 |
 
 Create and update need Postman (Body: raw, JSON):
 

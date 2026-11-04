@@ -11,6 +11,8 @@ info:
     **Status**
     - IMPLEMENTED: `GET /v1/movies` (paginated + filters + sorting, Build 2), `GET /v1/movies/{id}` (Build 1),
       `POST /v1/movies`, `PUT /v1/movies/{id}` (validation) and `DELETE /v1/movies/{id}` (Build 2).
+    - IMPLEMENTED (Build 2): `GET /v1/movies/{id}/details` - composite of our movie, its latest
+      reviews and live TMDB data. TMDB failures never fail the request (see the `tmdb` field).
     - IMPLEMENTED (Lab 6 Part 4): `GET /v1/movies/{id}/reviews` (pagination + filters),
       `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT`/`DELETE /v1/reviews/{id}`.
     - IMPLEMENTED (Lab 6 Part 4): `GET`/`POST /v1/users/{userId}/watchlist`,
@@ -396,6 +398,122 @@ paths:
           description: Deleted (no body)
         '404':
           description: No movie with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/movies/{id}/details:
+    get:
+      tags: [Movies]
+      operationId: getMovieDetails
+      summary: Movie + latest reviews + live TMDB data in one response
+      description: |
+        Composite endpoint used by movie.html.
+        - `movie` is the same object as `GET /v1/movies/{id}`.
+        - `reviews` has the total and the 3 newest reviews (full list: `/v1/movies/{id}/reviews`).
+        - `tmdb` is fetched live from TMDB using the movie's stored tmdb_id. TMDB is called with a
+          3 second timeout, no retries and no redirects. If it can't be used, the response is
+          still **200** and `tmdb` is `{"status":"unavailable","reason":"..."}`.
+        - An unknown movie id is 404 and TMDB is not called.
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      responses:
+        '200':
+          description: The movie exists (TMDB data may be unavailable)
+          content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/MovieDetails'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovieDetails'
+              examples:
+                tmdbOk:
+                  summary: TMDB answered
+                  value:
+                    movie:
+                      id: 1
+                      type: movie
+                      title: Star Wars
+                      releaseYear: 1977
+                      runtimeMinutes: 121
+                      genre: Sci-Fi
+                      synopsis: A farm boy joins a smuggler, a princess and an old Jedi to take on the Empire and its planet-destroying battle station.
+                      posterUrl: null
+                      averageRating: 8.5
+                      reviewCount: 2
+                    reviews:
+                      totalItems: 2
+                      latest:
+                        - id: 2
+                          movieId: 1
+                          userId: 2
+                          rating: 8
+                          body: Classic adventure, great score.
+                        - id: 1
+                          movieId: 1
+                          userId: 1
+                          rating: 9
+                          body: Still holds up. The trench run is perfect.
+                    tmdb:
+                      status: ok
+                      data:
+                        tmdbId: 11
+                        title: Star Wars
+                        overview: Princess Leia is captured and held hostage by the evil Imperial forces...
+                        releaseDate: '1977-05-25'
+                        runtimeMinutes: 121
+                        posterUrl: https://image.tmdb.org/t/p/w500/6FfCtAuVAW8XJjZ7eWeLibRLWTw.jpg
+                        voteAverage: 8.2
+                        voteCount: 21000
+                        genres: [Adventure, Action, Science Fiction]
+                        cast:
+                          - name: Mark Hamill
+                            character: Luke Skywalker
+                          - name: Harrison Ford
+                            character: Han Solo
+                        tmdbUrl: https://www.themoviedb.org/movie/11
+                    links:
+                      self: /v1/movies/1/details
+                      movie: /v1/movies/1
+                      reviews: /v1/movies/1/reviews
+                tmdbUnavailable:
+                  summary: TMDB timed out (our data is still returned)
+                  value:
+                    movie:
+                      id: 1
+                      type: movie
+                      title: Star Wars
+                      releaseYear: 1977
+                      runtimeMinutes: 121
+                      genre: Sci-Fi
+                      synopsis: A farm boy joins a smuggler, a princess and an old Jedi to take on the Empire and its planet-destroying battle station.
+                      posterUrl: null
+                      averageRating: 8.5
+                      reviewCount: 2
+                    reviews:
+                      totalItems: 2
+                      latest: []
+                    tmdb:
+                      status: unavailable
+                      reason: timeout
+                    links:
+                      self: /v1/movies/1/details
+                      movie: /v1/movies/1
+                      reviews: /v1/movies/1/reviews
+        '404':
+          description: No movie with this id (TMDB is not called)
           content:
             application/json:
               schema:
@@ -1413,6 +1531,113 @@ components:
         totalPages:
           type: integer
           minimum: 0
+
+    MovieDetails:
+      type: object
+      required: [movie, reviews, tmdb, links]
+      properties:
+        movie:
+          $ref: '#/components/schemas/Movie'
+        reviews:
+          type: object
+          required: [totalItems, latest]
+          properties:
+            totalItems:
+              type: integer
+              minimum: 0
+            latest:
+              type: array
+              maxItems: 3
+              description: Newest first
+              items:
+                $ref: '#/components/schemas/Review'
+        tmdb:
+          $ref: '#/components/schemas/TmdbResult'
+        links:
+          type: object
+          required: [self, movie, reviews]
+          properties:
+            self:
+              type: string
+              example: /v1/movies/1/details
+            movie:
+              type: string
+              example: /v1/movies/1
+            reviews:
+              type: string
+              example: /v1/movies/1/reviews
+
+    TmdbResult:
+      type: object
+      description: Either status ok with data, or status unavailable with a reason.
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]
+        reason:
+          type: string
+          description: Only when status is unavailable
+          enum: [not_configured, no_tmdb_id, invalid_input, timeout, unreachable, unauthorized, not_found, rate_limited, upstream_error, bad_response]
+        data:
+          $ref: '#/components/schemas/TmdbDetails'
+
+    TmdbDetails:
+      type: object
+      description: Only when status is ok. Every field is type-checked and size-capped.
+      required: [tmdbId, title, overview, releaseDate, runtimeMinutes, posterUrl, voteAverage, voteCount, genres, cast, tmdbUrl]
+      properties:
+        tmdbId:
+          type: integer
+        title:
+          type: string
+          maxLength: 200
+        overview:
+          type: string
+          nullable: true
+          maxLength: 1000
+        releaseDate:
+          type: string
+          format: date
+          nullable: true
+        runtimeMinutes:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+        posterUrl:
+          type: string
+          format: uri
+          nullable: true
+        voteAverage:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 10
+        voteCount:
+          type: integer
+          nullable: true
+          minimum: 0
+        genres:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+        cast:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [name, character]
+            properties:
+              name:
+                type: string
+              character:
+                type: string
+                nullable: true
+        tmdbUrl:
+          type: string
+          format: uri
 
     ReviewList:
       type: object
