@@ -200,7 +200,7 @@ php bin/consumer.php
 php bin/consumer.php --base=http://localhost:8081   :: another server, e.g. the empty test database
 ```
 
-It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `27 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running.
+It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `27 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
 
 ## Testing
 
