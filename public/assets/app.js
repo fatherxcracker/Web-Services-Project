@@ -177,6 +177,15 @@ async function loadMovie(id) {
                             </p>
                             <p class="mb-1">${ratingText(m)}</p>
                             <p class="mb-3">${tmdbLine}</p>
+                            <div class="d-flex gap-2 align-items-center mb-1">
+                                <select id="wl-add-status" class="form-select form-select-sm w-auto">
+                                    <option value="planned">planned</option>
+                                    <option value="watching">watching</option>
+                                    <option value="watched">watched</option>
+                                </select>
+                                <button class="btn btn-cc btn-sm" id="wl-add-button" type="button">+ Add to my watchlist</button>
+                            </div>
+                            <div id="wl-add-message" class="mb-2"></div>
                         </div>
                     </div>
                     <p class="card-text">${esc(m.synopsis || t?.overview)}</p>
@@ -186,7 +195,196 @@ async function loadMovie(id) {
                     ${t ? '<p class="text-secondary small mt-3 mb-0">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>' : ''}
                 </div>
             </div>`;
+        document.getElementById('wl-add-button').addEventListener('click', () => addToWatchlist(m.id));
     } catch (err) {
         result.innerHTML = `<div class="alert alert-danger">Request failed: ${esc(err.message)}</div>`;
     }
 }
+
+// ---------------------------------------------------------------------------------------
+// "Acting as": the temporary stand-in for login (Build 3 replaces it with the logged-in user).
+// The choice is kept in the browser, so every page uses the same user.
+// ---------------------------------------------------------------------------------------
+const ACTING_USERS = [{ id: 1, name: 'User 1' }, { id: 2, name: 'User 2' }, { id: 3, name: 'User 3' }];
+
+function actingAs() {
+    try {
+        const saved = Number(localStorage.getItem('cc.actingAs'));
+        if (ACTING_USERS.some(u => u.id === saved)) return saved;
+    } catch { /* storage blocked: fall back to the first user */ }
+    return ACTING_USERS[0].id;
+}
+
+function actingName() {
+    return ACTING_USERS.find(u => u.id === actingAs())?.name ?? `User ${actingAs()}`;
+}
+
+function initActingAs() {
+    const select = document.getElementById('acting-as');
+    if (!select) return;
+    select.innerHTML = ACTING_USERS.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+    select.value = String(actingAs());
+    select.addEventListener('change', () => {
+        try { localStorage.setItem('cc.actingAs', select.value); } catch { /* ignore */ }
+        document.dispatchEvent(new CustomEvent('actingas:change'));   // pages reload their own data
+    });
+}
+
+// POST / PUT / DELETE with a JSON body; a 204 (no body) is fine
+async function sendJson(method, url, payload) {
+    const options = { method, headers: { Accept: 'application/json' } };
+    if (payload !== undefined) {
+        options.headers['Content-Type'] = 'application/json';
+        options.body = JSON.stringify(payload);
+    }
+    const res = await fetch(url, options);
+    let body = null;
+    try { body = await res.json(); } catch { /* 204 or empty */ }
+    return { status: res.status, body };
+}
+
+// red alert with the API's message and its 422 field list
+function apiErrorHtml(status, body) {
+    const e = body?.error;
+    const fields = (e?.details || []).map(d => `<li><b>${esc(d.field)}</b> ${esc(d.message)}</li>`).join('');
+    return `<div class="alert alert-danger py-2 mb-2"><b>${status}</b> ${esc(e?.message || 'Request failed')}${fields ? `<ul class="mb-0">${fields}</ul>` : ''}</div>`;
+}
+
+const WATCH_STATUSES = ['planned', 'watching', 'watched'];
+
+// ---------------------------------------------------------------------------------------
+// watchlist page (#39): the acting user's list, with status change and remove
+// ---------------------------------------------------------------------------------------
+const WATCHLIST_PAGE_SIZE = 10;
+const watchlist = { page: 1 };
+
+function watchlistUrl(page) {
+    const params = new URLSearchParams({ page: String(page), limit: String(WATCHLIST_PAGE_SIZE) });
+    const status = document.getElementById('wl-f-status').value;
+    if (status) params.set('status', status);
+    return `${API}/users/${actingAs()}/watchlist?${params}`;
+}
+
+async function loadWatchlist(page = 1) {
+    const status = document.getElementById('status');
+    const table = document.getElementById('wl-table');
+    const prev = document.getElementById('wl-prev');
+    const next = document.getElementById('wl-next');
+    document.getElementById('wl-title').textContent = `${actingName()}'s watchlist`;
+    status.innerHTML = '<span class="text-secondary">Loading…</span>';
+
+    try {
+        const { status: code, body } = await getJson(watchlistUrl(page));
+        if (code !== 200) throw { code, body };
+        const meta = body.metadata;
+
+        // removed the last item of the last page: step back one page
+        if (body.data.length === 0 && meta.page > 1 && meta.totalPages > 0) return loadWatchlist(meta.totalPages);
+
+        watchlist.page = meta.page;
+        table.querySelector('tbody').innerHTML = body.data.map(w => `
+            <tr>
+                <td><a class="movie-link" href="movie.html?id=${w.movieId}">${esc(w.title)}</a></td>
+                <td><span class="badge text-bg-secondary">${esc(w.type)}</span></td>
+                <td>${w.releaseYear ?? ''}</td>
+                <td>${esc(w.genre)}</td>
+                <td>
+                    <select class="form-select form-select-sm w-auto" data-status-for="${w.movieId}" data-current="${esc(w.status)}">
+                        ${WATCH_STATUSES.map(s => `<option value="${s}"${s === w.status ? ' selected' : ''}>${s}</option>`).join('')}
+                    </select>
+                </td>
+                <td class="text-end"><button class="btn btn-sm btn-outline-danger" data-remove="${w.movieId}">Remove</button></td>
+            </tr>`).join('');
+        table.classList.toggle('d-none', body.data.length === 0);
+
+        status.innerHTML = meta.totalItems === 0
+            ? '<span class="text-secondary">Nothing here yet. Open a movie and use "Add to my watchlist".</span>'
+            : `<span class="text-secondary">Page ${meta.page} of ${meta.totalPages} · ${meta.totalItems} titles</span>`;
+        prev.disabled = meta.page <= 1;
+        next.disabled = meta.page >= meta.totalPages;
+    } catch (err) {
+        table.classList.add('d-none');
+        prev.disabled = next.disabled = true;
+        status.innerHTML = err.body ? apiErrorHtml(err.code, err.body) : `<div class="alert alert-danger mb-0">Request failed: ${esc(err.message)}</div>`;
+    }
+}
+
+async function changeWatchStatus(select) {
+    const box = document.getElementById('wl-message');
+    const movieId = select.dataset.statusFor;
+    select.disabled = true;
+    try {
+        const { status, body } = await sendJson('PUT', `${API}/users/${actingAs()}/watchlist/${movieId}`, { status: select.value });
+        if (status !== 200) throw { code: status, body };
+        select.dataset.current = select.value;
+        box.innerHTML = `<div class="alert alert-success py-2 mb-2">Status changed to "${esc(body.status)}".</div>`;
+    } catch (err) {
+        select.value = select.dataset.current;   // put the old value back
+        box.innerHTML = err.body ? apiErrorHtml(err.code, err.body) : `<div class="alert alert-danger py-2 mb-2">Request failed: ${esc(err.message)}</div>`;
+    } finally {
+        select.disabled = false;
+    }
+}
+
+async function removeFromWatchlist(button) {
+    const box = document.getElementById('wl-message');
+    if (button.dataset.armed !== 'yes') {   // first click arms it, second click confirms
+        button.dataset.armed = 'yes';
+        button.textContent = 'Confirm?';
+        button.classList.replace('btn-outline-danger', 'btn-danger');
+        setTimeout(() => {
+            if (!button.isConnected) return;
+            button.dataset.armed = '';
+            button.textContent = 'Remove';
+            button.classList.replace('btn-danger', 'btn-outline-danger');
+        }, 4000);
+        return;
+    }
+    button.disabled = true;
+    try {
+        const { status, body } = await sendJson('DELETE', `${API}/users/${actingAs()}/watchlist/${button.dataset.remove}`);
+        if (status !== 204) throw { code: status, body };
+        await loadWatchlist(watchlist.page);
+        box.innerHTML = '<div class="alert alert-success py-2 mb-2">Removed from your watchlist (204).</div>';
+    } catch (err) {
+        box.innerHTML = err.body ? apiErrorHtml(err.code, err.body) : `<div class="alert alert-danger py-2 mb-2">Request failed: ${esc(err.message)}</div>`;
+        button.disabled = false;
+    }
+}
+
+function initWatchlistPage() {
+    const filters = document.getElementById('wl-filters');
+    filters.addEventListener('submit', e => { e.preventDefault(); loadWatchlist(1); });
+    filters.addEventListener('reset', () => setTimeout(() => loadWatchlist(1)));
+    document.getElementById('wl-prev').addEventListener('click', () => loadWatchlist(watchlist.page - 1));
+    document.getElementById('wl-next').addEventListener('click', () => loadWatchlist(watchlist.page + 1));
+    document.getElementById('wl-table').addEventListener('change', e => {
+        if (e.target.matches('[data-status-for]')) changeWatchStatus(e.target);
+    });
+    document.getElementById('wl-table').addEventListener('click', e => {
+        const b = e.target.closest('[data-remove]');
+        if (b) removeFromWatchlist(b);
+    });
+    document.addEventListener('actingas:change', () => { document.getElementById('wl-message').innerHTML = ''; loadWatchlist(1); });
+    loadWatchlist(1);
+}
+
+// "Add to my watchlist" on the movie page
+async function addToWatchlist(movieId) {
+    const box = document.getElementById('wl-add-message');
+    const status = document.getElementById('wl-add-status').value;
+    try {
+        const res = await sendJson('POST', `${API}/users/${actingAs()}/watchlist`, { movieId, status });
+        if (res.status === 201) {
+            box.innerHTML = `<div class="alert alert-success py-2 mb-0">Added to ${esc(actingName())}'s watchlist as "${esc(res.body.status)}". <a href="watchlist.html">Open the watchlist</a></div>`;
+        } else if (res.status === 409) {
+            box.innerHTML = `<div class="alert alert-warning py-2 mb-0">Already on ${esc(actingName())}'s watchlist. <a href="watchlist.html">Change its status there</a>.</div>`;
+        } else {
+            box.innerHTML = apiErrorHtml(res.status, res.body);
+        }
+    } catch (err) {
+        box.innerHTML = `<div class="alert alert-danger py-2 mb-0">Request failed: ${esc(err.message)}</div>`;
+    }
+}
+
+initActingAs();
