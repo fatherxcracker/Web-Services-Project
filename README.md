@@ -50,6 +50,10 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 
 ```
 .
+├── bin/
+│   ├── consumer.php         # PHP client that tests the API over HTTP
+│   ├── tmdb-import.php      # import popular titles from TMDB
+│   └── tmdb-check.php       # look up one title on TMDB
 ├── Database/
 │   ├── config.example.php   # copy to config.local.php (git-ignored)
 │   ├── config.local.php     # your local DB credentials
@@ -59,6 +63,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   └── empty_fixture.sql    # empty test database for the empty-list check
 ├── docs/
 │   ├── openapi.yaml         # API specification
+│   ├── FORMATS.md           # JSON/XML content negotiation
 │   └── BUILD1_HANDOFF.md    # Build 1 checks, endpoint status, next tasks
 ├── public/                  # web root
 │   ├── index.php            # Slim entry point + routes
@@ -66,8 +71,13 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── movie.html           # single movie page
 │   └── assets/              # app.js, app.css
 ├── src/
-│   ├── Controllers/MovieController.php
-│   └── Repositories/MovieRepository.php
+│   ├── Controllers/         # movies, movie details, reviews, watchlist
+│   ├── Repositories/        # SQL for each table
+│   ├── External/            # TMDB client and importer
+│   ├── Middleware/          # request ID, logging, content negotiation
+│   ├── Errors/              # ApiException + global error handler
+│   ├── Http/                # Accept parsing, XML encoder
+│   └── Logging/             # logs/app.log writer
 ├── composer.json
 └── README.md
 ```
@@ -172,6 +182,25 @@ php bin/tmdb-import.php --refresh          :: fill in runtimes and posters for t
 If `logs/app.log` still shows `unreachable` with `SSL certificate problem` or `error adding trust anchors`, run `composer install` and restart the terminal. As a last resort, set `curl.cainfo` and `openssl.cafile` in the `php.ini` that `php --ini` shows to the full path of a `cacert.pem` from https://curl.se/docs/caextract.html.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## PHP consumer
+
+`bin/consumer.php` is a separate PHP program that uses the API over HTTP, the same way any outside client would. It doesn't touch the database or our classes. It runs through the main features and checks every answer:
+
+1. **List:** sorted by rating, 3 per page, follows `links.next`, filter `type=series`
+2. **Details:** the composite endpoint, with our data, reviews and TMDB (or the reason TMDB was unavailable)
+3. **CRUD:** creates a test movie, reads it, updates it, deletes it and checks it's gone, so nothing is left behind
+4. **Errors:** 404, 422 with field details, 400 for broken JSON, 406, and the `requestId` matching `X-Request-Id`
+5. **XML:** the same movie in XML has the same data as in JSON
+
+With `composer start` running, open a second terminal in the project folder:
+
+```bat
+php bin/consumer.php
+php bin/consumer.php --base=http://localhost:8081   :: another server, e.g. the empty test database
+```
+
+It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `27 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running.
 
 ## Testing
 
