@@ -155,15 +155,6 @@ async function loadMovie(id) {
                ${t.voteCount !== null ? `<span class="text-secondary small">(${t.voteCount} votes)</span>` : ''}`
             : `<span class="text-secondary small">TMDB details unavailable: ${esc(TMDB_REASONS[body.tmdb.reason] || body.tmdb.reason)}</span>`;
 
-        const reviews = body.reviews.latest.length
-            ? body.reviews.latest.map(r => `
-                <li class="list-group-item bg-transparent text-light border-secondary px-0">
-                    <span class="text-cc">★</span> ${r.rating}/10
-                    <span class="text-secondary small">· user ${r.userId}</span>
-                    <div>${esc(r.body)}</div>
-                </li>`).join('')
-            : '<li class="list-group-item bg-transparent text-secondary border-secondary px-0">No reviews yet.</li>';
-
         result.innerHTML = `
             <div class="card bg-dark border-secondary">
                 <div class="card-body">
@@ -175,7 +166,7 @@ async function loadMovie(id) {
                                 <span class="badge text-bg-secondary">${esc(m.type)}</span>
                                 · ${esc(m.genre)} · ${m.runtimeMinutes ?? '?'} min${m.type === 'series' ? ' / episode' : ''} · ID ${m.id}
                             </p>
-                            <p class="mb-1">${ratingText(m)}</p>
+                            <p class="mb-1" id="movie-rating">${ratingText(m)}</p>
                             <p class="mb-3">${tmdbLine}</p>
                             <div class="d-flex gap-2 align-items-center mb-1">
                                 <select id="wl-add-status" class="form-select form-select-sm w-auto">
@@ -190,12 +181,12 @@ async function loadMovie(id) {
                     </div>
                     <p class="card-text">${esc(m.synopsis || t?.overview)}</p>
                     ${cast}
-                    <h3 class="h6 mt-4 mb-1">Latest reviews <span class="text-secondary fw-normal small">(${body.reviews.totalItems} total)</span></h3>
-                    <ul class="list-group list-group-flush">${reviews}</ul>
+                    <div id="reviews-panel"></div>
                     ${t ? '<p class="text-secondary small mt-3 mb-0">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>' : ''}
                 </div>
             </div>`;
         document.getElementById('wl-add-button').addEventListener('click', () => addToWatchlist(m.id));
+        initReviewsPanel(m.id);
     } catch (err) {
         result.innerHTML = `<div class="alert alert-danger">Request failed: ${esc(err.message)}</div>`;
     }
@@ -384,6 +375,228 @@ async function addToWatchlist(movieId) {
         }
     } catch (err) {
         box.innerHTML = `<div class="alert alert-danger py-2 mb-0">Request failed: ${esc(err.message)}</div>`;
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// reviews on the movie page (#38): list with Previous/Next, write, edit and delete.
+// Written as the "Acting as" user. Edit/Delete only show on that user's own reviews;
+// the API does not enforce ownership until Build 3.
+// ---------------------------------------------------------------------------------------
+const REVIEW_PAGE_SIZE = 5;
+const reviewState = { movieId: null, page: 1, total: 0, editId: null, byId: {}, bound: false };
+
+function initReviewsPanel(movieId) {
+    reviewState.movieId = movieId;
+    reviewState.page = 1;
+    reviewState.editId = null;
+    document.getElementById('reviews-panel').innerHTML = `
+        <h3 class="h6 mt-4 mb-2">Reviews <span id="rv-count" class="text-secondary fw-normal small"></span></h3>
+        <div id="rv-list-message"></div>
+        <ul class="list-group list-group-flush mb-2" id="rv-list"></ul>
+        <div class="d-flex justify-content-between mb-3">
+            <button class="btn btn-outline-light btn-sm" id="rv-prev" type="button" disabled>&larr; Previous</button>
+            <button class="btn btn-outline-light btn-sm" id="rv-next" type="button" disabled>Next &rarr;</button>
+        </div>
+        <form id="rv-form" novalidate class="border-top border-secondary pt-3">
+            <h4 class="h6" id="rv-form-title"></h4>
+            <div class="mb-2">
+                <label class="form-label small mb-1" for="rv-rating">Rating (1-10) *</label>
+                <input class="form-control form-control-sm w-auto" id="rv-rating" name="rating" type="number" step="1">
+                <div class="invalid-feedback" data-feedback="rating"></div>
+            </div>
+            <div class="mb-2">
+                <label class="form-label small mb-1" for="rv-body">Review *</label>
+                <textarea class="form-control form-control-sm" id="rv-body" name="body" rows="3" maxlength="600"></textarea>
+                <div class="invalid-feedback" data-feedback="body"></div>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-cc btn-sm px-3" type="submit">Save</button>
+                <button class="btn btn-outline-light btn-sm d-none" type="button" id="rv-cancel">Cancel edit</button>
+            </div>
+            <div id="rv-form-message" class="mt-2"></div>
+        </form>`;
+
+    document.getElementById('rv-prev').addEventListener('click', () => loadReviewList(reviewState.page - 1));
+    document.getElementById('rv-next').addEventListener('click', () => loadReviewList(reviewState.page + 1));
+    document.getElementById('rv-form').addEventListener('submit', submitReview);
+    document.getElementById('rv-cancel').addEventListener('click', () => resetReviewForm());
+    document.getElementById('rv-list').addEventListener('click', e => {
+        const edit = e.target.closest('[data-rv-edit]');
+        const del = e.target.closest('[data-rv-delete]');
+        if (edit) editReview(Number(edit.dataset.rvEdit));
+        if (del) deleteReview(del);
+    });
+    if (!reviewState.bound) {   // changing "Acting as" changes which reviews are yours
+        reviewState.bound = true;
+        document.addEventListener('actingas:change', () => {
+            if (!document.getElementById('rv-form')) return;
+            resetReviewForm();
+            loadReviewList(reviewState.page);
+        });
+    }
+    resetReviewForm();
+    loadReviewList(1);
+}
+
+async function loadReviewList(page) {
+    const list = document.getElementById('rv-list');
+    const box = document.getElementById('rv-list-message');
+    try {
+        const { status, body } = await getJson(`${API}/movies/${reviewState.movieId}/reviews?page=${page}&limit=${REVIEW_PAGE_SIZE}`);
+        if (status !== 200) throw { code: status, body };
+        const meta = body.metadata;
+        // deleted the last review of the last page: step back one page
+        if (body.data.length === 0 && meta.page > 1 && meta.totalPages > 0) return loadReviewList(meta.totalPages);
+
+        reviewState.page = meta.page;
+        reviewState.total = meta.totalItems;
+        reviewState.byId = {};
+        body.data.forEach(r => { reviewState.byId[r.id] = r; });
+
+        list.innerHTML = body.data.length === 0
+            ? '<li class="list-group-item bg-transparent text-secondary border-secondary px-0">No reviews yet. Be the first.</li>'
+            : body.data.map(r => `
+                <li class="list-group-item bg-transparent text-light border-secondary px-0">
+                    <span class="text-cc">★</span> ${r.rating}/10
+                    <span class="text-secondary small">· User ${r.userId}${r.userId === actingAs() ? ' (you)' : ''}</span>
+                    ${r.userId === actingAs() ? `<span class="float-end">
+                        <button class="btn btn-sm btn-outline-light py-0" type="button" data-rv-edit="${r.id}">Edit</button>
+                        <button class="btn btn-sm btn-outline-danger py-0" type="button" data-rv-delete="${r.id}">Delete</button>
+                    </span>` : ''}
+                    <div>${esc(r.body)}</div>
+                </li>`).join('');
+        document.getElementById('rv-count').textContent = `(${meta.totalItems} total · page ${meta.page} of ${Math.max(meta.totalPages, 1)})`;
+        document.getElementById('rv-prev').disabled = meta.page <= 1;
+        document.getElementById('rv-next').disabled = meta.page >= meta.totalPages;
+    } catch (err) {
+        list.innerHTML = '';
+        box.innerHTML = err.body ? apiErrorHtml(err.code, err.body) : `<div class="alert alert-danger py-2 mb-2">Request failed: ${esc(err.message)}</div>`;
+    }
+}
+
+// the average rating at the top of the card changes when reviews change
+async function refreshMovieRating() {
+    try {
+        const { status, body } = await getJson(`${API}/movies/${reviewState.movieId}`);
+        if (status === 200) document.getElementById('movie-rating').innerHTML = ratingText(body);
+    } catch { /* the rating line just stays as it was */ }
+}
+
+// same rules as the API (ReviewController); errors use the API's {field, message} shape
+function validateReviewForm(rating, body) {
+    const errors = [];
+    if (!Number.isInteger(rating) || rating < 1 || rating > 10) errors.push({ field: 'rating', message: 'is required and must be a whole number from 1 to 10' });
+    if (body === '') errors.push({ field: 'body', message: 'is required and must be a non-empty string' });
+    else if (body.length > 500) errors.push({ field: 'body', message: 'must be at most 500 characters' });
+    return errors;
+}
+
+function showReviewFieldErrors(errors) {
+    const f = document.getElementById('rv-form');
+    f.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+    f.querySelectorAll('.invalid-feedback').forEach(el => { el.textContent = ''; });
+    for (const { field, message } of errors) {
+        const input = f.elements[field];
+        if (!input) continue;
+        input.classList.add('is-invalid');
+        const fb = f.querySelector(`[data-feedback="${field}"]`);
+        if (fb) fb.textContent = message;
+    }
+}
+
+async function submitReview(event) {
+    event.preventDefault();
+    const f = event.target;
+    const box = document.getElementById('rv-form-message');
+    const rating = f.rating.value.trim() === '' ? null : Number(f.rating.value);
+    const body = f.body.value.trim();
+
+    // 1. browser checks: nothing is sent when something is wrong
+    const errors = validateReviewForm(rating, body);
+    showReviewFieldErrors(errors);
+    if (errors.length) {
+        box.innerHTML = `<div class="alert alert-warning py-2 mb-0">Fix the ${errors.length} highlighted field(s). Nothing was sent.</div>`;
+        return;
+    }
+
+    // 2. POST a new review as the acting user, or PUT (rating + body) when editing
+    const button = f.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+        const editing = reviewState.editId;
+        const res = editing
+            ? await sendJson('PUT', `${API}/reviews/${editing}`, { rating, body })
+            : await sendJson('POST', `${API}/movies/${reviewState.movieId}/reviews`, { userId: actingAs(), rating, body });
+        if (res.status !== 200 && res.status !== 201) {
+            showReviewFieldErrors(res.body?.error?.details || []);   // the API's 422, shown on the same fields
+            box.innerHTML = apiErrorHtml(res.status, res.body);
+            return;
+        }
+        const message = editing ? 'Review updated.' : 'Review added.';
+        // a new review goes to the end of the list, so show the page it lands on
+        const page = editing ? reviewState.page : Math.max(1, Math.ceil((reviewState.total + 1) / REVIEW_PAGE_SIZE));
+        resetReviewForm(false);
+        await loadReviewList(page);
+        box.innerHTML = `<div class="alert alert-success py-2 mb-0">${message}</div>`;
+        refreshMovieRating();
+    } catch (err) {
+        box.innerHTML = `<div class="alert alert-danger py-2 mb-0">Request failed: ${esc(err.message)}</div>`;
+    } finally {
+        button.disabled = false;
+    }
+}
+
+function editReview(id) {
+    const r = reviewState.byId[id];
+    if (!r) return;
+    const f = document.getElementById('rv-form');
+    reviewState.editId = id;
+    f.rating.value = r.rating;
+    f.body.value = r.body ?? '';
+    document.getElementById('rv-form-title').textContent = `Edit your review #${id}`;
+    document.getElementById('rv-cancel').classList.remove('d-none');
+    showReviewFieldErrors([]);
+    document.getElementById('rv-form-message').innerHTML = '';
+    f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    f.rating.focus();
+}
+
+function resetReviewForm(clearMessage = true) {
+    const f = document.getElementById('rv-form');
+    f.reset();
+    reviewState.editId = null;
+    document.getElementById('rv-form-title').textContent = `Write a review as ${actingName()}`;
+    document.getElementById('rv-cancel').classList.add('d-none');
+    showReviewFieldErrors([]);
+    if (clearMessage) document.getElementById('rv-form-message').innerHTML = '';
+}
+
+async function deleteReview(button) {
+    const box = document.getElementById('rv-list-message');
+    if (button.dataset.armed !== 'yes') {   // first click arms it, second click confirms
+        button.dataset.armed = 'yes';
+        button.textContent = 'Confirm?';
+        button.classList.replace('btn-outline-danger', 'btn-danger');
+        setTimeout(() => {
+            if (!button.isConnected) return;
+            button.dataset.armed = '';
+            button.textContent = 'Delete';
+            button.classList.replace('btn-danger', 'btn-outline-danger');
+        }, 4000);
+        return;
+    }
+    button.disabled = true;
+    try {
+        const { status, body } = await sendJson('DELETE', `${API}/reviews/${button.dataset.rvDelete}`);
+        if (status !== 204) throw { code: status, body };
+        if (reviewState.editId === Number(button.dataset.rvDelete)) resetReviewForm();
+        await loadReviewList(reviewState.page);
+        box.innerHTML = '<div class="alert alert-success py-2 mb-2">Review deleted (204).</div>';
+        refreshMovieRating();
+    } catch (err) {
+        box.innerHTML = err.body ? apiErrorHtml(err.code, err.body) : `<div class="alert alert-danger py-2 mb-2">Request failed: ${esc(err.message)}</div>`;
+        button.disabled = false;
     }
 }
 
