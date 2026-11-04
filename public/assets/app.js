@@ -79,8 +79,7 @@ async function loadMovie(id) {
 
         const tmdbLine = t
             ? `<span class="text-secondary">TMDB</span> ${t.voteAverage ?? '?'}/10
-               ${t.voteCount !== null ? `<span class="text-secondary small">(${t.voteCount} votes)</span>` : ''}
-               · <a class="movie-link small" href="${esc(t.tmdbUrl)}" target="_blank" rel="noopener">View on TMDB</a>`
+               ${t.voteCount !== null ? `<span class="text-secondary small">(${t.voteCount} votes)</span>` : ''}`
             : `<span class="text-secondary small">TMDB details unavailable: ${esc(TMDB_REASONS[body.tmdb.reason] || body.tmdb.reason)}</span>`;
 
         const reviews = body.reviews.latest.length
