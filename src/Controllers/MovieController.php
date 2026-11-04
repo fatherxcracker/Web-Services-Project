@@ -13,6 +13,8 @@ class MovieController
     // same paging rules as reviews and watchlist
     private const DEFAULT_LIMIT = 5;
     private const MAX_LIMIT = 50;
+    // highest page number accepted; bigger values are clamped so the OFFSET can't overflow (500)
+    private const MAX_PAGE = 10000;
     private const TYPES = ['movie', 'series'];
     private const MIN_YEAR = 1870;
     private const MAX_YEAR = 2100;
@@ -37,7 +39,7 @@ class MovieController
         $query = $request->getQueryParams();
 
         // 1. Pagination: clamp to safe values (same rules as reviews)
-        $page = max(1, (int) ($query['page'] ?? 1));
+        $page = min(max(1, (int) ($query['page'] ?? 1)), self::MAX_PAGE);
         $limit = (int) ($query['limit'] ?? self::DEFAULT_LIMIT);
         if ($limit < 1) {
             $limit = self::DEFAULT_LIMIT;

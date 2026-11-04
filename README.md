@@ -132,7 +132,7 @@ Build 2 changed the database in two ways:
 | New column `watchlist_items.status` (`planned`, `watching` or `watched`; default `planned`) | `Database/schema.sql` |
 | TMDB ids (`movies.tmdb_id`) for the seed titles 1 to 11 | `Database/seed.sql` |
 
-**Option A: migrate and keep your data** (you have a Build 1 database). In phpMyAdmin, select the `cinecritique` database, click **Import** and choose `Database/migrations/002_watchlist_status_and_tmdb_ids.sql`. It adds the column only if it is missing and fills only empty TMDB ids, so it is safe to run more than once.
+**Option A: migrate and keep your data** (you have a Build 1 database). In phpMyAdmin, select the `cinecritique` database, click **Import** and choose `Database/migrations/002_build2.sql`. It adds the column only if it is missing and fills only empty TMDB ids, so it is safe to run more than once.
 
 **Option B: reseed from scratch** (this deletes all data). In phpMyAdmin, drop every table in `cinecritique`, then **Import** `Database/schema.sql` and after it `Database/seed.sql`, in that order. Afterwards reload the real titles with `php bin/tmdb-import.php` and `php bin/tmdb-import.php --refresh`.
 

@@ -41,13 +41,24 @@ Every `/v1` response has `Vary: Accept` (and `X-Request-Id`).
 | Route | JSON out | XML out | JSON in | XML in |
 |---|---|---|---|---|
 | `GET /v1/movies` | Yes | Yes | n/a | n/a |
+| `POST /v1/movies` | Yes | Yes | Yes | Build 3 |
 | `GET /v1/movies/{id}` | Yes | Yes | n/a | n/a |
+| `PUT /v1/movies/{id}` | Yes | Yes | Yes | Build 3 |
+| `DELETE /v1/movies/{id}` | 204, no body | 204, no body | n/a | n/a |
 | `GET /v1/movies/{id}/details` | Yes | Yes | n/a | n/a |
 | `GET /v1/movies/{id}/reviews` | Yes | Yes | n/a | n/a |
 | `POST /v1/movies/{id}/reviews` | Yes | Yes | Yes | Build 3 |
 | `GET /v1/reviews/{id}` | Yes | Yes | n/a | n/a |
 | `PUT /v1/reviews/{id}` | Yes | Yes | Yes | Build 3 |
+| `DELETE /v1/reviews/{id}` | 204, no body | 204, no body | n/a | n/a |
+| `GET /v1/users/{userId}/watchlist` | Yes | Yes | n/a | n/a |
+| `POST /v1/users/{userId}/watchlist` | Yes | Yes | Yes | Build 3 |
+| `GET /v1/users/{userId}/watchlist/{movieId}` | Yes | Yes | n/a | n/a |
+| `PUT /v1/users/{userId}/watchlist/{movieId}` | Yes | Yes | Yes | Build 3 |
+| `DELETE /v1/users/{userId}/watchlist/{movieId}` | 204, no body | 204, no body | n/a | n/a |
 | Error responses (400-500) | Yes | Yes | n/a | n/a |
+
+YAML (`application/yaml`) is not produced on any route yet; asking for it gives **406**. It is scheduled for Build 3 (see below).
 
 New routes get JSON and XML output automatically, because the middleware converts any JSON response.
 
@@ -80,4 +91,4 @@ unique per request.
 ## Deferred to Build 3
 
 - XML request bodies (`Content-Type: application/xml`) for `POST`/`PUT`/`PATCH`.
-- YAML output (`application/yaml`), if the team decides to support it.
+- YAML output (`application/yaml`) for every GET route and for error responses (owner: James). Until then `Accept: application/yaml` gives 406.

@@ -5,7 +5,7 @@
 --   2. movies.tmdb_id          (the column existed already; the seed titles 1-11 now get their TMDB ids)
 --
 -- How to run it: phpMyAdmin -> select the cinecritique database -> Import -> this file.
---   or: mysql -u root -p cinecritique < Database/migrations/002_watchlist_status_and_tmdb_ids.sql
+--   or: mysql -u root -p cinecritique < Database/migrations/002_build2.sql
 -- It is safe to run twice: the column is only added when it is missing, and the UPDATE only fills empty ids.
 -- (schema.sql + seed.sql still rebuild everything from scratch, but they DELETE all data.)
 
