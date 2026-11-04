@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CineCritique API
-  version: 1.1.0-lab6
+  version: 1.2.0-build2
   license:
     name: Educational use only
     url: https://github.com/Superdev514/Web-Services-Project
@@ -20,6 +20,13 @@ info:
     - PLANNED: every operation tagged **Planned** below. They are documented for
       design only. They are **not routed** in the service and currently return 404.
 
+    **Security (planned for Build 3, see docs/SECURITY_PLAN.md)**
+    - Today every route is public. Each operation's `x-build3-access` field says who will be
+      allowed to call it in Build 3: `public`, `user`, `owner`, `owner-or-admin`, `curator` or `admin`.
+    - Login gives an opaque bearer token: `Authorization: Bearer <token>` (scheme `bearerAuth`).
+    - 401 `UNAUTHORIZED` = no/invalid/expired token; 403 `FORBIDDEN` = logged in but not allowed.
+      These are documented as planned responses below and are not returned yet.
+
     **Content negotiation (all /v1 routes)** - see docs/FORMATS.md for the full matrix
     - Output: `application/json` (default) or `application/xml` (also `text/xml`), chosen by
       the `Accept` header with q-values. No `Accept`, `*/*` or a browser `Accept` (contains
@@ -30,26 +37,28 @@ info:
     - Every response has `Vary: Accept` and `X-Request-Id` headers.
     - Input: `POST`/`PUT`/`PATCH` bodies must be `application/json`, otherwise **415**.
       XML request bodies are planned for Build 3.
-# Endpoints are public as there is no authentication until Build 3.
+# Every endpoint is public in Build 2. Build 3 adds bearerAuth to the operations
+# whose x-build3-access is not "public" (see docs/SECURITY_PLAN.md).
 security: []
 servers:
   - url: http://localhost:8080
     description: Local development server (php -S)
 tags:
   - name: Movies
-    description: Implemented in Build 1
+    description: Implemented in Build 1 and 2
   - name: Reviews
     description: Implemented in Lab 6 Part 4
   - name: Watchlist
     description: Implemented in Lab 6 Part 4
   - name: Planned
-    description: Designed but NOT implemented yet (Build 2/3)
+    description: Designed but NOT implemented yet (Build 3)
 
 paths:
   /v1/movies:
     get:
       tags: [Movies]
       operationId: listMovies
+      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: List movies and series (paginated, filterable, sortable)
       description: |
         Returns one page of movies/series.
@@ -176,6 +185,7 @@ paths:
     post:
       tags: [Movies]
       operationId: createMovie
+      x-build3-access: curator   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Add a movie or series
       description: |
         Creates a movie. `title` and `type` are required; the other fields are optional
@@ -261,6 +271,7 @@ paths:
     get:
       tags: [Movies]
       operationId: getMovie
+      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Get one movie or series by id
       parameters:
         - $ref: '#/components/parameters/MovieId'
@@ -305,6 +316,7 @@ paths:
     put:
       tags: [Movies]
       operationId: updateMovie
+      x-build3-access: curator   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Replace a movie's details
       description: |
         Full replacement: send every field you want to keep. Optional fields that are
@@ -386,6 +398,7 @@ paths:
     delete:
       tags: [Movies]
       operationId: deleteMovie
+      x-build3-access: admin   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Delete a movie or series
       description: |
         Deletes the movie together with its reviews and watchlist entries, in one
@@ -417,6 +430,7 @@ paths:
     get:
       tags: [Movies]
       operationId: getMovieDetails
+      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Movie + latest reviews + live TMDB data in one response
       description: |
         Composite endpoint used by movie.html.
@@ -533,6 +547,7 @@ paths:
     get:
       tags: [Reviews]
       operationId: listMovieReviews
+      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: List reviews for a movie (paginated, filterable)
       description: |
         Returns one page of reviews for the movie, ordered by review id, wrapped in a
@@ -602,6 +617,7 @@ paths:
     post:
       tags: [Reviews]
       operationId: createReview
+      x-build3-access: user   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Write and rate a review
       description: |
         Creates a review for the movie. Until login exists (Build 3) the author is
@@ -686,6 +702,7 @@ paths:
     get:
       tags: [Reviews]
       operationId: getReview
+      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Get one review by id
       parameters:
         - name: reviewId
@@ -726,6 +743,7 @@ paths:
     put:
       tags: [Reviews]
       operationId: updateReview
+      x-build3-access: owner   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Replace a review's rating and body
       description: |
         Replaces `rating` and `body`. The movie and the author of a review cannot be
@@ -806,6 +824,7 @@ paths:
     delete:
       tags: [Reviews]
       operationId: deleteReview
+      x-build3-access: owner-or-admin   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Delete a review
       parameters:
         - name: reviewId
@@ -840,6 +859,7 @@ paths:
     get:
       tags: [Watchlist]
       operationId: getWatchlist
+      x-build3-access: owner-or-admin   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Get a user's watchlist (paginated, filterable)
       description: |
         Returns one page of the user's watchlist, ordered by movie id, wrapped in a
@@ -896,6 +916,7 @@ paths:
     post:
       tags: [Watchlist]
       operationId: addToWatchlist
+      x-build3-access: owner   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Add a movie to a user's watchlist
       description: |
         Adds a movie to the watchlist. `status` is optional and defaults to `planned`.
@@ -964,6 +985,7 @@ paths:
     get:
       tags: [Watchlist]
       operationId: getWatchlistItem
+      x-build3-access: owner-or-admin   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Get one watchlist item
       parameters:
         - $ref: '#/components/parameters/UserId'
@@ -995,6 +1017,7 @@ paths:
     put:
       tags: [Watchlist]
       operationId: updateWatchlistItem
+      x-build3-access: owner   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Change the status of a watchlist item
       description: Replaces the `status` of an existing item. `status` is required.
       parameters:
@@ -1041,6 +1064,7 @@ paths:
     delete:
       tags: [Watchlist]
       operationId: removeFromWatchlist
+      x-build3-access: owner   # planned, not enforced yet (docs/SECURITY_PLAN.md)
       summary: Remove a movie from a user's watchlist
       parameters:
         - $ref: '#/components/parameters/UserId'
@@ -1071,20 +1095,102 @@ paths:
       tags: [Planned]
       operationId: register
       summary: '[PLANNED - Build 3] Create an account'
+      x-build3-access: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
       responses:
         '201':
-          description: Planned - not implemented
+          description: Planned - account created (role user, level 1). The password hash is never returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '409':
+          description: Planned - username or email already taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
 
   /v1/auth/login:
     post:
       tags: [Planned]
       operationId: login
-      summary: '[PLANNED - Build 3] Log in and receive a token'
+      summary: '[PLANNED - Build 3] Log in and receive a bearer token'
+      x-build3-access: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
       responses:
         '200':
-          description: Planned - not implemented
+          description: Planned - token valid for 24 hours
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+        '401':
+          description: Planned - always "Invalid email or password" (never says which was wrong)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Planned - 5 failed logins in 15 minutes; see the Retry-After header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/auth/logout:
+    post:
+      tags: [Planned]
+      operationId: logout
+      summary: '[PLANNED - Build 3] Revoke the current token'
+      x-build3-access: user
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Planned - token deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/auth/me:
+    get:
+      tags: [Planned]
+      operationId: me
+      summary: '[PLANNED - Build 3] The logged-in user'
+      x-build3-access: user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Planned - the account behind the token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        PLANNED (Build 3). Opaque random token from POST /v1/auth/login, sent as
+        `Authorization: Bearer <token>`. Stored hashed (SHA-256) on the server, expires after 24 h,
+        revoked by POST /v1/auth/logout.
   parameters:
     MovieId:
       name: id
@@ -1218,6 +1324,35 @@ components:
         minimum: 1
 
   responses:
+    Unauthorized:
+      description: PLANNED (Build 3) - no token, or the token is invalid or expired
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              status: 401
+              code: UNAUTHORIZED
+              message: Login required
+              requestId: c470fd91978a4149
+    Forbidden:
+      description: PLANNED (Build 3) - logged in, but not the owner or not a high enough role
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              status: 403
+              code: FORBIDDEN
+              message: You can only edit your own reviews
+              requestId: c470fd91978a4149
     NotAcceptable:
       description: The Accept header allows neither application/json nor application/xml
       content:
@@ -1283,6 +1418,78 @@ components:
               requestId: d347b273dcddaf17
 
   schemas:
+    RegisterInput:
+      type: object
+      description: PLANNED (Build 3)
+      required: [username, email, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          example: newviewer
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          example: viewer@example.com
+        password:
+          type: string
+          format: password
+          minLength: 10
+          writeOnly: true
+
+    LoginInput:
+      type: object
+      description: PLANNED (Build 3)
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+
+    LoginResult:
+      type: object
+      description: PLANNED (Build 3)
+      required: [token, expiresAt, user]
+      properties:
+        token:
+          type: string
+          description: 64 hex characters; only its hash is stored on the server
+          example: 3f9c0a6d1b7e4c2a8f5d9e1b6c3a7f0d2e8b4c6a1f9d3e7b5c0a2d8f6e4b1c9a
+        expiresAt:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/User'
+
+    User:
+      type: object
+      description: PLANNED (Build 3). Email is only returned to the account owner; the password hash never is.
+      required: [id, username, role, level]
+      properties:
+        id:
+          type: integer
+          example: 2
+        username:
+          type: string
+          example: popcornpat
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [user, admin]
+        level:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: Progression level; level 3 users act as curators (may add and edit movies)
+
     Movie:
       type: object
       required: [id, type, title, releaseYear, runtimeMinutes, genre, synopsis, posterUrl, averageRating, reviewCount]
@@ -1667,7 +1874,8 @@ components:
               example: 404
             code:
               type: string
-              enum: [BAD_REQUEST, NOT_FOUND, METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, CONFLICT, UNSUPPORTED_MEDIA_TYPE, VALIDATION_FAILED, INTERNAL_ERROR]
+              description: UNAUTHORIZED, FORBIDDEN and RATE_LIMITED are planned for Build 3
+              enum: [BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, CONFLICT, UNSUPPORTED_MEDIA_TYPE, VALIDATION_FAILED, RATE_LIMITED, INTERNAL_ERROR]
               example: NOT_FOUND
             message:
               type: string
