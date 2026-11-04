@@ -14,7 +14,8 @@ declare(strict_types=1);
 //   3. create -> read -> update -> delete a movie (cleans up after itself)
 //   4. error handling: 404, 422, 400, 406
 //   5. XML output carries the same data as JSON
-// Exit code 0 = every check passed, 1 = something failed, 2 = the API is not running.
+// Exit code 0 = every check passed, 1 = something failed, 2 = the API is not running
+// or can't reach its database.
 
 const TIMEOUT_SECONDS = 10;
 
@@ -134,6 +135,15 @@ try {
     exit(2);
 }
 
+// the server answers but can't serve movies (usually: MariaDB is not running).
+// stop here instead of reporting a page of failures that all have the same cause
+if ($ping['status'] !== 200) {
+    $requestId = $ping['json']['error']['requestId'] ?? $ping['headers']['x-request-id'] ?? '?';
+    fwrite(STDERR, "\nThe API answered GET /v1/movies with {$ping['status']} " . errorCode($ping) . ".\n"
+        . "Is MariaDB running in WAMPoon? Details: search logs/app.log for {$requestId}\n");
+    exit(2);
+}
+
 try {
     // -----------------------------------------------------------------------------------
     // 1. list: filter + sort + pagination
@@ -147,7 +157,7 @@ try {
     $meta = $list['metadata'] ?? [];
     check(isset($meta['totalItems'], $list['data'], $list['links']), 'response has metadata, data and links');
     check(count($list['data'] ?? []) <= 3, 'at most 3 movies on the page');
-    info("{$meta['totalItems']} titles in {$meta['totalPages']} pages");
+    info(($meta['totalItems'] ?? '?') . ' titles in ' . ($meta['totalPages'] ?? '?') . ' pages');
 
     foreach ($list['data'] ?? [] as $m) {
         info(sprintf('#%-4d %-35s %-6s %s', $m['id'], mb_strimwidth($m['title'], 0, 35, '…'),
@@ -185,8 +195,8 @@ try {
     if (($d['tmdb']['status'] ?? '') === 'ok') {
         $t = $d['tmdb']['data'];
         info("TMDB rating {$t['voteAverage']}/10, starring " . (implode(', ', array_column($t['cast'], 'name')) ?: 'n/a'));
-    } else {
-        info('TMDB unavailable (' . ($d['tmdb']['reason'] ?? '?') . ') - our own data still came back');
+    } elseif (isset($d['tmdb']['reason'])) {
+        info("TMDB unavailable ({$d['tmdb']['reason']}) - our own data still came back");
     }
 
     // -----------------------------------------------------------------------------------
