@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Build SHA** | 3c2686c |
+| **Build SHA** | fc24b4c |
 | **Repository** | https://github.com/fatherxcracker/Web-Services-Project |
 | **Stack** | PHP 8.1+ (team runs 8.5), Slim 4, MariaDB (WAMPoon), Bootstrap 5 (CDN), plain JavaScript, TMDB API |
 | **Owners** | James Luciano (API, middleware, TMDB, composite, PHP consumer) · Deven Shah-Phan (schema, reviews and watchlist API, pages, JS consumer, Postman) |
