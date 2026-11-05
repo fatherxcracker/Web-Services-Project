@@ -4,3 +4,6 @@ Database/config.local.php
 *.log
 .idea/
 .vscode/
+
+# macOS
+.DS_Store
