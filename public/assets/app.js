@@ -63,7 +63,7 @@ async function loadMovieList(search) {
         // invalid filter or sort -> the API answers 422 with the field list; show it as it is
         if (code !== 200) {
             const fields = (body.error?.details || []).map(d => `<li><b>${esc(d.field)}</b> ${esc(d.message)}</li>`).join('');
-            throw new Error((body.error?.message || `HTTP ${code}`) + (fields ? `<ul class="mb-0">${fields}</ul>` : ''), { cause: 'html' });
+            throw new Error(esc(body.error?.message || `HTTP ${code}`) + (fields ? `<ul class="mb-0">${fields}</ul>` : ''), { cause: 'html' });
         }
 
         const meta = body.metadata;
