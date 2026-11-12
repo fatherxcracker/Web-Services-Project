@@ -151,6 +151,26 @@ For local testing and the demo only. These are the passwords behind the hashes i
 | `cinesam` | `sam@example.com` | `sam-demo-2026` | user | 2 |
 | `admin` | `admin@example.com` | `admin-demo-2026` | admin | 3 |
 
+**Logging in (Build 3).** Send the email and password, then use the token on later requests:
+
+```bash
+curl -X POST http://localhost:8080/v1/auth/login -H "Content-Type: application/json" \
+     -d '{"email":"rita@example.com","password":"rita-demo-2026"}'
+# -> {"token":"<64 hex characters>","tokenType":"Bearer","expiresAt":"...","user":{...}}
+
+curl http://localhost:8080/v1/auth/me -H "Authorization: Bearer <token>"
+curl -X POST http://localhost:8080/v1/auth/logout -H "Authorization: Bearer <token>"   # 204
+```
+
+| Endpoint | Success | Errors |
+|---|---|---|
+| `POST /v1/auth/register` `{"username","email","password"}` | 201, the new user (role `user`, level 1) | 422 invalid fields, 409 email or username taken |
+| `POST /v1/auth/login` `{"email","password"}` | 200, a token valid for 24 hours | 401 "Invalid email or password" (same message for both cases) |
+| `POST /v1/auth/logout` | 204, the token stops working | 401 missing, invalid or expired token |
+| `GET /v1/auth/me` | 200, the logged-in user | 401 |
+
+Only the SHA-256 hash of each token is stored (`api_tokens`), and passwords only as `password_hash()` values. In Postman, put the token under **Authorization → Bearer Token**.
+
 ## Logs
 
 Every request writes one line to `logs/app.log` (the folder is created automatically and is not committed):
@@ -341,4 +361,4 @@ For detailed endpoint definitions, parameters, request bodies, responses, and st
 
 ## License
 
-This project was created for educational purposes.
+This project was created for educational purposes.

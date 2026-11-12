@@ -38,8 +38,10 @@ class ContentNegotiationMiddleware implements MiddlewareInterface
             throw ApiException::notAcceptable('Not Acceptable. Supported formats: application/json, application/xml.');
         }
 
-        // 2. Content-Type: only checked for methods that send a body
-        if (in_array($request->getMethod(), ['POST', 'PUT', 'PATCH'], true)) {
+        // 2. Content-Type: only checked when a body is actually sent
+        //    (POST /v1/auth/logout has no body, so it needs no Content-Type)
+        $hasBody = trim((string) $request->getBody()) !== '';
+        if ($hasBody && in_array($request->getMethod(), ['POST', 'PUT', 'PATCH'], true)) {
             $contentType = $request->getHeaderLine('Content-Type');
             if (!str_contains($contentType, 'application/json')) {
                 throw ApiException::unsupportedMediaType('Unsupported Media Type. Please send application/json.');

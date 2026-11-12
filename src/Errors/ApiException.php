@@ -36,6 +36,12 @@ class ApiException extends RuntimeException
         return new self(400, $message, $details);
     }
 
+    // 401: no token, or the token is invalid or expired (the ErrorHandler adds WWW-Authenticate: Bearer)
+    public static function unauthorized(string $message = 'Authentication required'): self
+    {
+        return new self(401, $message);
+    }
+
     // 404: the resource does not exist
     public static function notFound(string $message): self
     {
@@ -46,6 +52,12 @@ class ApiException extends RuntimeException
     public static function notAcceptable(string $message): self
     {
         return new self(406, $message);
+    }
+
+    // 409: the request is valid but clashes with what already exists (e.g. email already registered)
+    public static function conflict(string $message): self
+    {
+        return new self(409, $message);
     }
 
     // 415: client sent a body format we don't accept (Content-Type header)
