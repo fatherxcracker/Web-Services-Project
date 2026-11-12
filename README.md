@@ -60,7 +60,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── db.php               # PDO connection (db_connect)
 │   ├── schema.sql           # tables, keys, relationships
 │   ├── seed.sql             # seed data (real movies, sample reviews)
-│   ├── migrations/          # incremental SQL changes that keep your data (002 = Build 1 -> Build 2)
+│   ├── migrations/          # incremental SQL changes that keep your data (002 = Build 1 -> 2, 003 = Build 2 -> 3)
 │   └── empty_fixture.sql    # empty test database for the empty-list check
 ├── docs/
 │   ├── openapi.yaml         # API specification
@@ -125,20 +125,31 @@ Build 1 checks and the relational model are in [docs/BUILD1_HANDOFF.md](docs/BUI
 
 ### Database: migration and reseed
 
-Build 2 changed the database in two ways:
+Every build changed the database:
 
-| Change | Where |
-|---|---|
-| New column `watchlist_items.status` (`planned`, `watching` or `watched`; default `planned`) | `Database/schema.sql` |
-| TMDB ids (`movies.tmdb_id`) for the seed titles 1 to 11 | `Database/seed.sql` |
+| Build | What changed | Migration |
+|---|---|---|
+| Build 2 | New column `watchlist_items.status` (`planned`, `watching` or `watched`; default `planned`); TMDB ids (`movies.tmdb_id`) for seed titles 1 to 11 | `002_build2.sql` |
+| Build 3 | `users.role` (`user` or `admin`); unique `users.email` and `users.username`; one review per user per movie (`UNIQUE(user_id, movie_id)`); rating `CHECK` from 1 to 10; `reviews.created_at`; new tables `api_tokens` and `login_attempts`; real password hashes for the demo users and an `admin` account | `003_build3.sql` |
 
-**Option A: migrate and keep your data** (you have a Build 1 database). In phpMyAdmin, select the `cinecritique` database, click **Import** and choose `Database/migrations/002_build2.sql`. It adds the column only if it is missing and fills only empty TMDB ids, so it is safe to run more than once.
+`Database/schema.sql` and `Database/seed.sql` always describe the newest version (Build 3).
+
+**Option A: migrate and keep your data.** In phpMyAdmin, select the `cinecritique` database, click **Import** and choose the migration files, oldest first: only `003_build3.sql` if you have a Build 2 database, or `002_build2.sql` and then `003_build3.sql` if you still have a Build 1 database. Every step checks first and skips what already exists, so a migration is safe to run more than once. One thing to know: migration 003 keeps only the oldest review when a user wrote the same movie more than once, because the new `UNIQUE` key does not allow duplicates. Only the old `placeholder` passwords are replaced, so a password you changed is never overwritten.
 
 **Option B: reseed from scratch** (this deletes all data). In phpMyAdmin, drop every table in `cinecritique`, then **Import** `Database/schema.sql` and after it `Database/seed.sql`, in that order. Afterwards reload the real titles with `php bin/tmdb-import.php` and `php bin/tmdb-import.php --refresh`.
 
-Check: `GET /v1/users/1/watchlist` returns items with a `status`, and `GET /v1/movies/1/details` shows TMDB data once a `TMDB_API_KEY` is set.
+Check: `GET /v1/users/1/watchlist` returns items with a `status`, and `GET /v1/movies/1/details` shows TMDB data once a `TMDB_API_KEY` is set. For Build 3, `SELECT user_id, username, role FROM users;` shows the four accounts below, and inserting a second review for the same user and movie fails with a duplicate-key error.
 
-Scheduled for Build 3: a database `CHECK` on the review rating, `UNIQUE(user_id, movie_id)` on reviews (with a 409 response) and a `created_at` column.
+#### Demo accounts (Build 3)
+
+For local testing and the demo only. These are the passwords behind the hashes in `seed.sql` and migration 003; never use them anywhere real. Login is by **email** and password.
+
+| Username | Email | Password | Role | Level |
+|---|---|---|---|---|
+| `reelrita` | `rita@example.com` | `rita-demo-2026` | user (curator, level 3) | 3 |
+| `popcornpat` | `pat@example.com` | `pat-demo-2026` | user | 1 |
+| `cinesam` | `sam@example.com` | `sam-demo-2026` | user | 2 |
+| `admin` | `admin@example.com` | `admin-demo-2026` | admin | 3 |
 
 ## Logs
 

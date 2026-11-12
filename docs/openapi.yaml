@@ -629,6 +629,7 @@ paths:
       description: |
         Creates a review for the movie. Until login exists (Build 3) the author is
         sent as `userId` in the body. All field errors are reported together in one 422.
+        A user can review a movie only once: a second review by the same user returns **409**.
       parameters:
         - $ref: '#/components/parameters/MovieId'
       requestBody:
@@ -683,6 +684,18 @@ paths:
                   requestId: c470fd91978a4149
         '406':
           $ref: '#/components/responses/NotAcceptable'
+        '409':
+          description: This user has already reviewed this movie (one review per user per movie)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 409
+                  code: CONFLICT
+                  message: User 2 has already reviewed movie 1
+                  requestId: c470fd91978a4149
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
