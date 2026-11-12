@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\AuthController;
 use App\Controllers\MovieController;
 use App\Controllers\MovieDetailsController;
 use App\Controllers\ReviewController;
@@ -14,6 +15,8 @@ use App\Middleware\RequestIdMiddleware;
 use App\Middleware\RequestLoggingMiddleware;
 use App\Repositories\MovieRepository;
 use App\Repositories\ReviewRepository;
+use App\Repositories\TokenRepository;
+use App\Repositories\UserRepository;
 use App\Repositories\WatchlistRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -87,6 +90,7 @@ $app->add(new RequestIdMiddleware());
 $controller = new MovieController(new MovieRepository(db_connect(...)));
 $reviews = new ReviewController(new ReviewRepository(db_connect(...)));
 $watchlist = new WatchlistController(new WatchlistRepository(db_connect(...)));
+$auth = new AuthController(new UserRepository(db_connect(...)), new TokenRepository(db_connect(...)));
 $details = new MovieDetailsController(
     new MovieRepository(db_connect(...)),
     new ReviewRepository(db_connect(...)),
@@ -96,6 +100,12 @@ $details = new MovieDetailsController(
 // movie list page
 $app->get('/', fn (Request $req, Response $res) =>
     $res->withHeader('Location', '/movies.html')->withStatus(302));
+
+// accounts and login (Build 3, SECURITY_PLAN.md section 4)
+$app->post('/v1/auth/register', [$auth, 'register']);
+$app->post('/v1/auth/login', [$auth, 'login']);
+$app->post('/v1/auth/logout', [$auth, 'logout']);
+$app->get('/v1/auth/me', [$auth, 'me']);
 
 // get list, and movies
 $app->get('/v1/movies', [$controller, 'list']);
@@ -121,4 +131,4 @@ $app->get('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, '
 $app->put('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'update']);
 $app->delete('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'remove']);
 
-$app->run();
+$app->run();

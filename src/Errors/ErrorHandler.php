@@ -71,6 +71,11 @@ class ErrorHandler
             $response = $response->withHeader('Allow', implode(', ', $e->getAllowedMethods()));
         }
 
+        // RFC 9110: a 401 must say which authentication scheme to use
+        if ($status === 401) {
+            $response = $response->withHeader('WWW-Authenticate', 'Bearer');
+        }
+
         $body = $format === Negotiator::XML
             ? XmlEncoder::encode(['error' => $error])
             : json_encode(['error' => $error], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
