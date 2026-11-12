@@ -1,14 +1,18 @@
 USE cinecritique;
 
+DELETE FROM login_attempts;
+DELETE FROM api_tokens;
 DELETE FROM watchlist_items;
 DELETE FROM reviews;
 DELETE FROM movies;
 DELETE FROM users;
 
-INSERT INTO users (user_id, username, email, password_hash, level) VALUES
-(1, 'reelrita',   'rita@example.com',   'placeholder', 3),
-(2, 'popcornpat', 'pat@example.com',    'placeholder', 1),
-(3, 'cinesam',    'sam@example.com',    'placeholder', 2);
+-- Real bcrypt hashes (password_hash). The demo passwords are listed in the README.
+INSERT INTO users (user_id, username, email, password_hash, level, role) VALUES
+(1, 'reelrita',   'rita@example.com',   '$2y$10$Ao1xwCkCg9gxKovSLtIACuoZFihozjF9LZw/b6XFNXkWi8fVMiNqO',   3, 'user'),
+(2, 'popcornpat', 'pat@example.com',    '$2y$10$POXwqx73Nou.v2W.71U58OnRG0uFb6V0bwkqU/O8DanxVFF.SOeO6', 1, 'user'),
+(3, 'cinesam',    'sam@example.com',    '$2y$10$ITfnzJZCij2w0OHcRFdbVODdqB0S6fFTrawhh4fn6nWZ36IFzo5YS',    2, 'user'),
+(4, 'admin',      'admin@example.com',  '$2y$10$TP.O9vhQntQucP5RY4IOn.6HCoY1AYQix7DUcW1S4MS5V9oLqAkva',      3, 'admin');
 
 INSERT INTO movies (movie_id, type, title, release_year, runtime_minutes, genre, synopsis) VALUES
 (1,  'movie',  'Star Wars',          1977, 121, 'Sci-Fi',

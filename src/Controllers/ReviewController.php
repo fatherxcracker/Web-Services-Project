@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Errors\ApiException;
 use App\Repositories\ReviewRepository;
+use PDOException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -119,8 +120,23 @@ class ReviewController
             throw ApiException::validation($errors);
         }
 
-        // 3. Insert, then return the created review with 201 + Location
-        $id = $this->reviews->create($movieId, $userId, $rating, trim($body));
+        // 3. One review per user per movie -> 409 Conflict
+        $alreadyReviewed = "User $userId has already reviewed movie $movieId";
+        if ($this->reviews->userHasReviewed($userId, $movieId)) {
+            throw new ApiException(409, $alreadyReviewed);
+        }
+
+        // 4. Insert, then return the created review with 201 + Location
+        try {
+            $id = $this->reviews->create($movieId, $userId, $rating, trim($body));
+        } catch (PDOException $e) {
+            // Two identical requests at the same moment can both pass the check above.
+            // The UNIQUE key in the database stops the second one (MySQL/MariaDB error 1062): also a 409.
+            if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+                throw new ApiException(409, $alreadyReviewed);
+            }
+            throw $e;
+        }
         $review = $this->reviews->findById($id);
 
         return $this->json($response, $review, 201)

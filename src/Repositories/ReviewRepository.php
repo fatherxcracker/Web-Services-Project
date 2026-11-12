@@ -135,6 +135,14 @@ class ReviewRepository {
 
     }
 
+    // has this user already reviewed this movie? (one review per user per movie)
+    public function userHasReviewed(int $userId, int $movieId): bool
+    {
+        $stmt = $this->db()->prepare('SELECT 1 FROM reviews WHERE user_id = :userId AND movie_id = :movieId');
+        $stmt->execute(['userId' => $userId, 'movieId' => $movieId]);
+        return (bool) $stmt->fetchColumn();
+    }
+
 
 
 
