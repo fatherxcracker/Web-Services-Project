@@ -150,7 +150,7 @@ final class TmdbClient
     private function getJson(string $path, array $query, string $requestId): array
     {
         if (trim($this->apiKey) === '') {
-            return $this->unavailable('not_configured', $requestId, 'TMDB_API_KEY is not set');
+            return $this->unavailable('not_configured', $requestId, 'no TMDB key in config.local.php');
         }
 
         $url = $this->baseUrl . '/' . $path . '?' . http_build_query(

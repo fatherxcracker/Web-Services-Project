@@ -51,7 +51,9 @@ $log = is_file($logFile) ? (string) file_get_contents($logFile) : '';
 $lines = $log === '' ? [] : explode("\n", rtrim($log, "\n"));
 $say('1. Search logs/app.log (' . count($lines) . ' lines)');
 if (count($lines) < 50) {
-    $say('   [WARN] fewer than 50 lines: run the consumer, Newman and the contract check first');
+    // an empty log is "clean" but proves nothing
+    $problems++;
+    $say('   [FAIL] fewer than 50 lines, so nothing was tested: run the consumer, Newman and the contract check first');
 }
 
 $searches = [
