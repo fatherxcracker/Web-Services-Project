@@ -9,6 +9,30 @@ const API_BASE = (() => {
     return fromUrl && /^https?:\/\/[^/\s]+$/.test(fromUrl) ? fromUrl : 'http://localhost:8080';
 })();
 
+// ---------------------------------------------------------------------------------------
+// login session (#73). The token is kept in sessionStorage: it is gone when the tab closes, and
+// it is only ever sent to the API. This page is on its own origin (port 5500), so it has its own
+// storage and its own login: logging in on the main site (port 8080) does not log in here.
+// ---------------------------------------------------------------------------------------
+const SESSION_KEY = 'cc.client.session';
+
+function getSession() {
+    try {
+        const s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+        if (s && typeof s.token === 'string' && s.user && Number.isInteger(s.user.id)) return s;
+    } catch { /* nothing stored, or storage blocked */ }
+    return null;
+}
+
+function currentUser() {
+    return getSession()?.user ?? null;
+}
+
+function clearSession() {
+    try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+    document.dispatchEvent(new Event('auth:change'));
+}
+
 // thrown for any non-2xx answer; carries the API's structured error
 class ApiError extends Error {
     constructor(status, error) {
@@ -25,6 +49,8 @@ class ApiError extends Error {
 async function api(method, path, body) {
     const url = path.startsWith('http') ? path : API_BASE + path;
     const options = { method, headers: { Accept: 'application/json' } };
+    const session = getSession();
+    if (session) options.headers.Authorization = `Bearer ${session.token}`;   // makes every call a preflighted CORS call
     if (body !== undefined) {
         options.headers['Content-Type'] = 'application/json';   // makes the browser send a CORS preflight first
         options.body = JSON.stringify(body);
@@ -50,7 +76,11 @@ async function api(method, path, body) {
     let data = null;
     try { data = await res.json(); } catch { /* empty or not JSON */ }
 
-    if (!res.ok) throw new ApiError(res.status, data?.error);
+    if (!res.ok) {
+        // we sent a token and the API refused it (expired or revoked): forget it, the caller shows the 401
+        if (res.status === 401 && session) clearSession();
+        throw new ApiError(res.status, data?.error);
+    }
     return { status: res.status, data, headers: res.headers };
 }
 

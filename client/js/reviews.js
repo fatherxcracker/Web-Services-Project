@@ -105,21 +105,17 @@ function readReviewForm() {
     const f = document.getElementById('rv-form');
     const number = name => (f[name].value.trim() === '' ? null : Number(f[name].value));
     return {
-        userId: number('userId'),
         rating: number('rating'),
         body: f.body.value.trim(),
     };
 }
 
 // returns errors in the SAME shape as the API's 422 details: [{field, message}]
-// editing: the user can't be changed (PUT only takes rating and body), so userId isn't checked
-function validateReview(r, editing) {
+// the author is not a form field any more: the API takes it from the login token
+function validateReview(r) {
     const errors = [];
     const add = (field, message) => errors.push({ field, message });
 
-    if (!editing && (!Number.isInteger(r.userId) || r.userId < 1)) {
-        add('userId', 'is required and must be a positive whole number');
-    }
     if (!Number.isInteger(r.rating) || r.rating < REVIEW_RULES.ratingMin || r.rating > REVIEW_RULES.ratingMax) {
         add('rating', `is required and must be a whole number from ${REVIEW_RULES.ratingMin} to ${REVIEW_RULES.ratingMax}`);
     }
@@ -153,7 +149,7 @@ async function submitReview(event) {
 
     // 1. browser checks first (unless the demo box is ticked, to show the API's own 422)
     if (!document.getElementById('rv-skip-checks').checked) {
-        const errors = validateReview(review, Boolean(id));
+        const errors = validateReview(review);
         showReviewFieldErrors(errors);
         if (errors.length) {
             box.innerHTML = `<div class="alert alert-warning py-2 mb-0">Fix the ${errors.length} highlighted field(s). Nothing was sent.</div>`;
@@ -190,8 +186,6 @@ function editReview(id) {
     if (!r) return;
     const f = document.getElementById('rv-form');
     f.dataset.editId = String(id);
-    f.userId.value = r.userId;
-    f.userId.disabled = true;               // the author can't be changed
     f.rating.value = r.rating;
     f.body.value = r.body ?? '';
     document.getElementById('rv-form-title').textContent = `Edit review #${id} (PUT)`;
@@ -205,7 +199,6 @@ function editReview(id) {
 function resetReviewForm(clearStatus = true) {
     const f = document.getElementById('rv-form');
     f.reset();
-    f.userId.disabled = false;
     delete f.dataset.editId;
     document.getElementById('rv-form-title').textContent = 'Add a review (POST)';
     document.getElementById('rv-cancel-edit').classList.add('d-none');
@@ -273,6 +266,16 @@ document.querySelector('#rv-table tbody').addEventListener('click', e => {
     if (edit) editReview(Number(edit.dataset.rvEdit));
     if (del) deleteReview(del);
 });
+
+// who the review will be written as (the API reads this from the token, not from the form)
+function showReviewAuthor() {
+    const user = currentUser();
+    document.getElementById('rv-author').innerHTML = user
+        ? `Author: <b>${esc(user.username)}</b> (from your login)`
+        : 'Not logged in: saving will be refused with 401. Log in above.';
+}
+document.addEventListener('auth:change', showReviewAuthor);
+showReviewAuthor();
 
 document.getElementById('rv-form').addEventListener('submit', submitReview);
 document.getElementById('rv-cancel-edit').addEventListener('click', () => resetReviewForm());

@@ -12,10 +12,71 @@ function ratingText(movie) {
         : `<span class="text-cc">★</span> ${movie.averageRating}/10 <span class="text-secondary small">(${movie.reviewCount})</span>`;
 }
 
+// ---------------------------------------------------------------------------------------
+// login session (#73). The token the API gave us at login lives in sessionStorage:
+// it is gone when the tab closes, and it is never sent anywhere except to our own API.
+// (SECURITY_PLAN.md section 4)
+// ---------------------------------------------------------------------------------------
+const SESSION_KEY = 'cc.session';
+const FLASH_KEY = 'cc.flash';   // a one-time message to show on the login page
+
+// {token, expiresAt, user} or null. We don't check expiresAt here: the API is the judge, and it answers 401.
+function getSession() {
+    try {
+        const s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+        if (s && typeof s.token === 'string' && s.user && Number.isInteger(s.user.id)) return s;
+    } catch { /* nothing stored, or storage blocked */ }
+    return null;
+}
+
+function saveSession(login) {
+    try {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token: login.token, expiresAt: login.expiresAt, user: login.user }));
+    } catch { /* storage blocked: the user stays logged out */ }
+}
+
+function clearSession() {
+    try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+}
+
+function currentUser() {
+    return getSession()?.user ?? null;
+}
+
+// the page we are on, e.g. "movie.html?id=3": the login page sends the user back here afterwards
+function thisPage() {
+    return location.pathname.split('/').pop() + location.search;
+}
+
+function goToLogin(message) {
+    try { if (message) sessionStorage.setItem(FLASH_KEY, message); } catch { /* ignore */ }
+    location.href = 'login.html?next=' + encodeURIComponent(thisPage());
+}
+
+// the API rejected our token (expired or revoked): forget it and ask for a new login
+function endSession(message) {
+    clearSession();
+    goToLogin(message);
+}
+
+// Every API call goes through here: it adds "Authorization: Bearer <token>" when someone is logged in,
+// and it deals with an expired session in ONE place instead of in every page function.
+async function callApi(url, options = {}) {
+    const session = getSession();
+    const headers = { Accept: 'application/json', ...(options.headers || {}) };
+    if (session) headers.Authorization = `Bearer ${session.token}`;
+
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401 && session) {   // we sent a token and it was refused (a guest's 401 is just shown)
+        endSession('Your session expired. Please log in again.');
+    }
+    let body = null;
+    try { body = await res.json(); } catch { /* 204 or empty */ }
+    return { status: res.status, body, retryAfter: res.headers.get('Retry-After') };
+}
+
 async function getJson(url) {
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
-    const body = await res.json();
-    return { status: res.status, body };
+    return callApi(url);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -168,6 +229,7 @@ async function loadMovie(id) {
                             </p>
                             <p class="mb-1" id="movie-rating">${ratingText(m)}</p>
                             <p class="mb-3">${tmdbLine}</p>
+                            ${currentUser() ? `
                             <div class="d-flex gap-2 align-items-center mb-1">
                                 <select id="wl-add-status" class="form-select form-select-sm w-auto">
                                     <option value="planned">planned</option>
@@ -176,7 +238,8 @@ async function loadMovie(id) {
                                 </select>
                                 <button class="btn btn-cc btn-sm" id="wl-add-button" type="button">+ Add to my watchlist</button>
                             </div>
-                            <div id="wl-add-message" class="mb-2"></div>
+                            <div id="wl-add-message" class="mb-2"></div>`
+                            : `<p class="small text-secondary mb-2"><a href="login.html?next=${encodeURIComponent(thisPage())}">Log in</a> to add this to your watchlist.</p>`}
                         </div>
                     </div>
                     <p class="card-text">${esc(m.synopsis || t?.overview)}</p>
@@ -185,7 +248,7 @@ async function loadMovie(id) {
                     ${t ? '<p class="text-secondary small mt-3 mb-0">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>' : ''}
                 </div>
             </div>`;
-        document.getElementById('wl-add-button').addEventListener('click', () => addToWatchlist(m.id));
+        document.getElementById('wl-add-button')?.addEventListener('click', () => addToWatchlist(m.id));   // guests have no button
         initReviewsPanel(m.id);
     } catch (err) {
         result.innerHTML = `<div class="alert alert-danger">Request failed: ${esc(err.message)}</div>`;
@@ -193,58 +256,129 @@ async function loadMovie(id) {
 }
 
 // ---------------------------------------------------------------------------------------
-// "Acting as": the temporary stand-in for login (Build 3 replaces it with the logged-in user).
-// The choice is kept in the browser, so every page uses the same user.
+// the navbar: "Log in" for guests, "Logged in as ... [Log out]" for users.
+// (It replaces the temporary "Acting as" selector of #39.)
 // ---------------------------------------------------------------------------------------
-const ACTING_USERS = [{ id: 1, name: 'User 1' }, { id: 2, name: 'User 2' }, { id: 3, name: 'User 3' }];
+function initAuthNav() {
+    const box = document.getElementById('auth-nav');
+    if (!box) return;
+    const user = currentUser();
+    if (!user) {
+        box.innerHTML = `<a class="btn btn-cc btn-sm" href="login.html?next=${encodeURIComponent(thisPage())}">Log in</a>`;
+        return;
+    }
+    box.innerHTML = `
+        <span class="small text-secondary">Logged in as <b class="text-light">${esc(user.username)}</b>${user.role === 'admin' ? ' <span class="badge text-bg-warning">admin</span>' : ''}</span>
+        <button class="btn btn-outline-light btn-sm" id="logout-button" type="button">Log out</button>`;
+    document.getElementById('logout-button').addEventListener('click', logout);
+}
 
-function actingAs() {
+// POST /v1/auth/logout deletes the token on the server. Whatever the answer is (even "already expired"
+// or "API not reachable"), this browser forgets the token too.
+async function logout() {
+    const session = getSession();
+    document.getElementById('logout-button').disabled = true;
     try {
-        const saved = Number(localStorage.getItem('cc.actingAs'));
-        if (ACTING_USERS.some(u => u.id === saved)) return saved;
-    } catch { /* storage blocked: fall back to the first user */ }
-    return ACTING_USERS[0].id;
+        if (session) {
+            await fetch(`${API}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${session.token}` } });
+        }
+    } catch { /* offline: still log out here */ }
+    clearSession();
+    location.href = 'movies.html';
 }
 
-function actingName() {
-    return ACTING_USERS.find(u => u.id === actingAs())?.name ?? `User ${actingAs()}`;
+// ---------------------------------------------------------------------------------------
+// login page (login.html)
+// ---------------------------------------------------------------------------------------
+// where to go after login: only a page of this site ("movie.html?id=3"), never a full address,
+// so a crafted link can't send people to another site
+function nextPage() {
+    const next = new URLSearchParams(location.search).get('next') || '';
+    return /^[A-Za-z0-9_-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(next) ? next : 'movies.html';
 }
 
-function initActingAs() {
-    const select = document.getElementById('acting-as');
-    if (!select) return;
-    select.innerHTML = ACTING_USERS.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
-    select.value = String(actingAs());
-    select.addEventListener('change', () => {
-        try { localStorage.setItem('cc.actingAs', select.value); } catch { /* ignore */ }
-        document.dispatchEvent(new CustomEvent('actingas:change'));   // pages reload their own data
+function initLoginPage() {
+    if (getSession()) { location.replace(nextPage()); return; }   // already logged in
+
+    const box = document.getElementById('login-message');
+    try {
+        const flash = sessionStorage.getItem(FLASH_KEY);
+        if (flash) {
+            box.innerHTML = `<div class="alert alert-warning py-2">${esc(flash)}</div>`;
+            sessionStorage.removeItem(FLASH_KEY);
+        }
+    } catch { /* ignore */ }
+
+    const form = document.getElementById('login-form');
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const email = form.email.value.trim();
+        const password = form.password.value;
+
+        // same rules as the API: both fields are required (nothing is sent otherwise)
+        const errors = [];
+        if (email === '') errors.push({ field: 'email', message: 'is required' });
+        if (password === '') errors.push({ field: 'password', message: 'is required' });
+        for (const name of ['email', 'password']) {
+            const bad = errors.some(x => x.field === name);
+            form.elements[name].classList.toggle('is-invalid', bad);
+            form.querySelector(`[data-feedback="${name}"]`).textContent = bad ? 'is required' : '';
+        }
+        if (errors.length) { box.innerHTML = ''; return; }
+
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+            const res = await sendJson('POST', `${API}/auth/login`, { email, password });
+            if (res.status === 200) {
+                saveSession(res.body);
+                location.href = nextPage();
+                return;
+            }
+            if (res.status === 429) {   // too many failed logins (#72): Retry-After says how long to wait
+                const seconds = Number(res.retryAfter);
+                const wait = seconds > 0 ? `${Math.ceil(seconds / 60)} minute(s)` : 'a few minutes';
+                box.innerHTML = `<div class="alert alert-warning py-2">Too many failed attempts. Try again in ${wait}.</div>`;
+            } else {
+                box.innerHTML = apiErrorHtml(res.status, res.body).replace(` <span class="text-secondary">${esc(STATUS_HINTS[res.status] || '')}</span>`, '');   // 401 "Invalid email or password", 422 field list (no "Please log in" hint: they are on the login page)
+            }
+            form.password.value = '';
+        } catch (err) {
+            box.innerHTML = `<div class="alert alert-danger py-2">Request failed: ${esc(err.message)}</div>`;
+        } finally {
+            button.disabled = false;
+        }
     });
 }
 
 // POST / PUT / DELETE with a JSON body; a 204 (no body) is fine
 async function sendJson(method, url, payload) {
-    const options = { method, headers: { Accept: 'application/json' } };
+    const options = { method, headers: {} };
     if (payload !== undefined) {
         options.headers['Content-Type'] = 'application/json';
         options.body = JSON.stringify(payload);
     }
-    const res = await fetch(url, options);
-    let body = null;
-    try { body = await res.json(); } catch { /* 204 or empty */ }
-    return { status: res.status, body };
+    return callApi(url, options);
 }
 
 // red alert with the API's message and its 422 field list
+const STATUS_HINTS = {
+    401: 'Please log in.',
+    403: 'Your account is not allowed to do this.',
+    429: 'Too many requests. Wait a moment and try again.',
+};
+
 function apiErrorHtml(status, body) {
     const e = body?.error;
     const fields = (e?.details || []).map(d => `<li><b>${esc(d.field)}</b> ${esc(d.message)}</li>`).join('');
-    return `<div class="alert alert-danger py-2 mb-2"><b>${status}</b> ${esc(e?.message || 'Request failed')}${fields ? `<ul class="mb-0">${fields}</ul>` : ''}</div>`;
+    const hint = STATUS_HINTS[status] ? ` <span class="text-secondary">${esc(STATUS_HINTS[status])}</span>` : '';
+    return `<div class="alert alert-danger py-2 mb-2"><b>${status}</b> ${esc(e?.message || 'Request failed')}${hint}${fields ? `<ul class="mb-0">${fields}</ul>` : ''}</div>`;
 }
 
 const WATCH_STATUSES = ['planned', 'watching', 'watched'];
 
 // ---------------------------------------------------------------------------------------
-// watchlist page (#39): the acting user's list, with status change and remove
+// watchlist page (#39): the logged-in user's list, with status change and remove
 // ---------------------------------------------------------------------------------------
 const WATCHLIST_PAGE_SIZE = 10;
 const watchlist = { page: 1 };
@@ -253,7 +387,7 @@ function watchlistUrl(page) {
     const params = new URLSearchParams({ page: String(page), limit: String(WATCHLIST_PAGE_SIZE) });
     const status = document.getElementById('wl-f-status').value;
     if (status) params.set('status', status);
-    return `${API}/users/${actingAs()}/watchlist?${params}`;
+    return `${API}/me/watchlist?${params}`;
 }
 
 async function loadWatchlist(page = 1) {
@@ -261,7 +395,7 @@ async function loadWatchlist(page = 1) {
     const table = document.getElementById('wl-table');
     const prev = document.getElementById('wl-prev');
     const next = document.getElementById('wl-next');
-    document.getElementById('wl-title').textContent = `${actingName()}'s watchlist`;
+    document.getElementById('wl-title').textContent = `${currentUser().username}'s watchlist`;
     status.innerHTML = '<span class="text-secondary">Loading…</span>';
 
     try {
@@ -305,7 +439,7 @@ async function changeWatchStatus(select) {
     const movieId = select.dataset.statusFor;
     select.disabled = true;
     try {
-        const { status, body } = await sendJson('PUT', `${API}/users/${actingAs()}/watchlist/${movieId}`, { status: select.value });
+        const { status, body } = await sendJson('PUT', `${API}/me/watchlist/${movieId}`, { status: select.value });
         if (status !== 200) throw { code: status, body };
         select.dataset.current = select.value;
         box.innerHTML = `<div class="alert alert-success py-2 mb-2">Status changed to "${esc(body.status)}".</div>`;
@@ -333,7 +467,7 @@ async function removeFromWatchlist(button) {
     }
     button.disabled = true;
     try {
-        const { status, body } = await sendJson('DELETE', `${API}/users/${actingAs()}/watchlist/${button.dataset.remove}`);
+        const { status, body } = await sendJson('DELETE', `${API}/me/watchlist/${button.dataset.remove}`);
         if (status !== 204) throw { code: status, body };
         await loadWatchlist(watchlist.page);
         box.innerHTML = '<div class="alert alert-success py-2 mb-2">Removed from your watchlist (204).</div>';
@@ -344,6 +478,7 @@ async function removeFromWatchlist(button) {
 }
 
 function initWatchlistPage() {
+    if (!currentUser()) { goToLogin('Log in to see your watchlist.'); return; }   // the watchlist is private
     const filters = document.getElementById('wl-filters');
     filters.addEventListener('submit', e => { e.preventDefault(); loadWatchlist(1); });
     filters.addEventListener('reset', () => setTimeout(() => loadWatchlist(1)));
@@ -356,7 +491,6 @@ function initWatchlistPage() {
         const b = e.target.closest('[data-remove]');
         if (b) removeFromWatchlist(b);
     });
-    document.addEventListener('actingas:change', () => { document.getElementById('wl-message').innerHTML = ''; loadWatchlist(1); });
     loadWatchlist(1);
 }
 
@@ -365,11 +499,11 @@ async function addToWatchlist(movieId) {
     const box = document.getElementById('wl-add-message');
     const status = document.getElementById('wl-add-status').value;
     try {
-        const res = await sendJson('POST', `${API}/users/${actingAs()}/watchlist`, { movieId, status });
+        const res = await sendJson('POST', `${API}/me/watchlist`, { movieId, status });
         if (res.status === 201) {
-            box.innerHTML = `<div class="alert alert-success py-2 mb-0">Added to ${esc(actingName())}'s watchlist as "${esc(res.body.status)}". <a href="watchlist.html">Open the watchlist</a></div>`;
+            box.innerHTML = `<div class="alert alert-success py-2 mb-0">Added to your watchlist as "${esc(res.body.status)}". <a href="watchlist.html">Open the watchlist</a></div>`;
         } else if (res.status === 409) {
-            box.innerHTML = `<div class="alert alert-warning py-2 mb-0">Already on ${esc(actingName())}'s watchlist. <a href="watchlist.html">Change its status there</a>.</div>`;
+            box.innerHTML = `<div class="alert alert-warning py-2 mb-0">Already on your watchlist. <a href="watchlist.html">Change its status there</a>.</div>`;
         } else {
             box.innerHTML = apiErrorHtml(res.status, res.body);
         }
@@ -380,11 +514,12 @@ async function addToWatchlist(movieId) {
 
 // ---------------------------------------------------------------------------------------
 // reviews on the movie page (#38): list with Previous/Next, write, edit and delete.
-// Written as the "Acting as" user. Edit/Delete only show on that user's own reviews;
-// the API does not enforce ownership until Build 3.
+// Written as the logged-in user. Guests see the reviews but get a "Log in" link instead of the form.
+// Edit shows on your own reviews, Delete on your own (and on every review for an admin).
+// This only hides buttons: the API enforces who may do what (#70, #71).
 // ---------------------------------------------------------------------------------------
 const REVIEW_PAGE_SIZE = 5;
-const reviewState = { movieId: null, page: 1, total: 0, editId: null, byId: {}, bound: false };
+const reviewState = { movieId: null, page: 1, total: 0, editId: null, byId: {} };
 
 function initReviewsPanel(movieId) {
     reviewState.movieId = movieId;
@@ -398,7 +533,7 @@ function initReviewsPanel(movieId) {
             <button class="btn btn-outline-light btn-sm" id="rv-prev" type="button" disabled>&larr; Previous</button>
             <button class="btn btn-outline-light btn-sm" id="rv-next" type="button" disabled>Next &rarr;</button>
         </div>
-        <form id="rv-form" novalidate class="border-top border-secondary pt-3">
+        ${currentUser() ? `<form id="rv-form" novalidate class="border-top border-secondary pt-3">
             <h4 class="h6" id="rv-form-title"></h4>
             <div class="mb-2">
                 <label class="form-label small mb-1" for="rv-rating">Rating (1-10) *</label>
@@ -415,26 +550,19 @@ function initReviewsPanel(movieId) {
                 <button class="btn btn-outline-light btn-sm d-none" type="button" id="rv-cancel">Cancel edit</button>
             </div>
             <div id="rv-form-message" class="mt-2"></div>
-        </form>`;
+        </form>`
+        : `<p class="border-top border-secondary pt-3 mb-0"><a href="login.html?next=${encodeURIComponent(thisPage())}">Log in</a> to write a review.</p>`}`;
 
     document.getElementById('rv-prev').addEventListener('click', () => loadReviewList(reviewState.page - 1));
     document.getElementById('rv-next').addEventListener('click', () => loadReviewList(reviewState.page + 1));
-    document.getElementById('rv-form').addEventListener('submit', submitReview);
-    document.getElementById('rv-cancel').addEventListener('click', () => resetReviewForm());
+    document.getElementById('rv-form')?.addEventListener('submit', submitReview);   // guests have no form
+    document.getElementById('rv-cancel')?.addEventListener('click', () => resetReviewForm());
     document.getElementById('rv-list').addEventListener('click', e => {
         const edit = e.target.closest('[data-rv-edit]');
         const del = e.target.closest('[data-rv-delete]');
         if (edit) editReview(Number(edit.dataset.rvEdit));
         if (del) deleteReview(del);
     });
-    if (!reviewState.bound) {   // changing "Acting as" changes which reviews are yours
-        reviewState.bound = true;
-        document.addEventListener('actingas:change', () => {
-            if (!document.getElementById('rv-form')) return;
-            resetReviewForm();
-            loadReviewList(reviewState.page);
-        });
-    }
     resetReviewForm();
     loadReviewList(1);
 }
@@ -456,16 +584,21 @@ async function loadReviewList(page) {
 
         list.innerHTML = body.data.length === 0
             ? '<li class="list-group-item bg-transparent text-secondary border-secondary px-0">No reviews yet. Be the first.</li>'
-            : body.data.map(r => `
+            : body.data.map(r => {
+                const me = currentUser();
+                const mine = me !== null && r.userId === me.id;
+                const canDelete = mine || me?.role === 'admin';
+                return `
                 <li class="list-group-item bg-transparent text-light border-secondary px-0">
                     <span class="text-cc">★</span> ${r.rating}/10
-                    <span class="text-secondary small">· User ${r.userId}${r.userId === actingAs() ? ' (you)' : ''}</span>
-                    ${r.userId === actingAs() ? `<span class="float-end">
-                        <button class="btn btn-sm btn-outline-light py-0" type="button" data-rv-edit="${r.id}">Edit</button>
-                        <button class="btn btn-sm btn-outline-danger py-0" type="button" data-rv-delete="${r.id}">Delete</button>
+                    <span class="text-secondary small">· User ${r.userId}${mine ? ' (you)' : ''}</span>
+                    ${mine || canDelete ? `<span class="float-end">
+                        ${mine ? `<button class="btn btn-sm btn-outline-light py-0" type="button" data-rv-edit="${r.id}">Edit</button>` : ''}
+                        ${canDelete ? `<button class="btn btn-sm btn-outline-danger py-0" type="button" data-rv-delete="${r.id}">Delete</button>` : ''}
                     </span>` : ''}
                     <div>${esc(r.body)}</div>
-                </li>`).join('');
+                </li>`;
+            }).join('');
         document.getElementById('rv-count').textContent = `(${meta.totalItems} total · page ${meta.page} of ${Math.max(meta.totalPages, 1)})`;
         document.getElementById('rv-prev').disabled = meta.page <= 1;
         document.getElementById('rv-next').disabled = meta.page >= meta.totalPages;
@@ -520,14 +653,14 @@ async function submitReview(event) {
         return;
     }
 
-    // 2. POST a new review as the acting user, or PUT (rating + body) when editing
+    // 2. POST a new review as the logged-in user, or PUT (rating + body) when editing
     const button = f.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
         const editing = reviewState.editId;
         const res = editing
             ? await sendJson('PUT', `${API}/reviews/${editing}`, { rating, body })
-            : await sendJson('POST', `${API}/movies/${reviewState.movieId}/reviews`, { userId: actingAs(), rating, body });
+            : await sendJson('POST', `${API}/movies/${reviewState.movieId}/reviews`, { rating, body });   // the API takes the author from the token
         if (res.status !== 200 && res.status !== 201) {
             showReviewFieldErrors(res.body?.error?.details || []);   // the API's 422, shown on the same fields
             box.innerHTML = apiErrorHtml(res.status, res.body);
@@ -564,9 +697,10 @@ function editReview(id) {
 
 function resetReviewForm(clearMessage = true) {
     const f = document.getElementById('rv-form');
+    if (!f) return;   // a guest has no form
     f.reset();
     reviewState.editId = null;
-    document.getElementById('rv-form-title').textContent = `Write a review as ${actingName()}`;
+    document.getElementById('rv-form-title').textContent = `Write a review as ${currentUser().username}`;
     document.getElementById('rv-cancel').classList.add('d-none');
     showReviewFieldErrors([]);
     if (clearMessage) document.getElementById('rv-form-message').innerHTML = '';
@@ -600,4 +734,4 @@ async function deleteReview(button) {
     }
 }
 
-initActingAs();
+initAuthNav();
