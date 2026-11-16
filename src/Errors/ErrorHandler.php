@@ -31,6 +31,7 @@ class ErrorHandler
         409 => 'CONFLICT',
         415 => 'UNSUPPORTED_MEDIA_TYPE',
         422 => 'VALIDATION_FAILED',
+        429 => 'RATE_LIMITED',
         500 => 'INTERNAL_ERROR',
     ];
 
@@ -69,6 +70,13 @@ class ErrorHandler
 
         if ($e instanceof HttpMethodNotAllowedException) {
             $response = $response->withHeader('Allow', implode(', ', $e->getAllowedMethods()));
+        }
+
+        // headers an ApiException asks for, e.g. Retry-After on a 429
+        if ($e instanceof ApiException) {
+            foreach ($e->getHeaders() as $name => $value) {
+                $response = $response->withHeader($name, $value);
+            }
         }
 
         // RFC 9110: a 401 must say which authentication scheme to use

@@ -100,7 +100,7 @@ Chosen: **random tokens stored hashed in the database**, sent as `Authorization:
 | Wrong email or password | 401 | `UNAUTHORIZED` | always the same message, `"Invalid email or password"` (never says which one was wrong) |
 | Too many failed logins | 429 | `RATE_LIMITED` | `Retry-After` header |
 
-**Abuse limits:** 5 failed logins for the same email (or from the same IP) within 15 minutes gives 429 for 15 minutes. Failures are counted in a `login_attempts` table.
+**Abuse limits:** 5 failed logins for the same email within 15 minutes gives 429 (with `Retry-After`) until the oldest of those failures is 15 minutes old. The limit per IP address is 20 failures in 15 minutes: higher than per email, so several people behind one address (a classroom, localhost during peer testing) aren't all locked out by one person's typos. Once blocked, even the correct password gets 429. A successful login clears that email's failures. Failures are counted in a `login_attempts` table (email, IP and time only, never the password).
 
 **Token storage in the pages:** the JS keeps the token in `sessionStorage`, so it is gone when the tab closes. This is safe because the API never sets a cookie (so there is no CSRF risk) and the pages already escape all output (so there is no XSS to steal it).
 

@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Auth\Auth;
 use App\Errors\ApiException;
+use App\Repositories\LoginAttemptRepository;
 use App\Repositories\TokenRepository;
 use App\Repositories\UserRepository;
 use PDOException;
@@ -23,6 +24,13 @@ class AuthController
     private const MIN_PASSWORD = 8;
     private const MAX_PASSWORD = 72;                            // bcrypt ignores anything after 72 bytes
 
+    // rate limit (SECURITY_PLAN.md section 4): 5 failed logins for one email within 15 minutes -> 429.
+    // The IP limit is higher, so several people behind one address (a classroom, localhost during
+    // peer testing) aren't all locked out by one person's typos; it still stops one machine guessing many accounts.
+    private const WINDOW_SECONDS = 15 * 60;
+    private const MAX_FAILURES_PER_EMAIL = 5;
+    private const MAX_FAILURES_PER_IP = 20;
+
     // same answer for "no such email" and "wrong password", so nobody can find out which emails exist
     private const LOGIN_FAILED = 'Invalid email or password';
 
@@ -32,7 +40,8 @@ class AuthController
 
     public function __construct(
         private UserRepository $users,
-        private TokenRepository $tokens
+        private TokenRepository $tokens,
+        private LoginAttemptRepository $attempts
     ) {
     }
 
@@ -102,13 +111,34 @@ class AuthController
             throw ApiException::validation($errors);
         }
 
-        $user = $this->users->findByEmail(strtolower(trim($email)));
+        $email = strtolower(trim($email));
+        $ip = $request->getServerParams()['REMOTE_ADDR'] ?? 'unknown';
+
+        // too many recent failures -> 429, checked BEFORE the password, so guessing stops even
+        // when the next guess would be right
+        $wait = max(
+            $this->attempts->secondsBlocked('email', $email, self::MAX_FAILURES_PER_EMAIL, self::WINDOW_SECONDS),
+            $this->attempts->secondsBlocked('ip', $ip, self::MAX_FAILURES_PER_IP, self::WINDOW_SECONDS)
+        );
+        if ($wait > 0) {
+            $minutes = (int) ceil($wait / 60);
+            throw ApiException::tooManyRequests(
+                "Too many failed logins. Try again in $minutes minute" . ($minutes === 1 ? '' : 's') . '.',
+                $wait
+            );
+        }
+
+        $user = $this->users->findByEmail($email);
 
         // password_verify always runs, even for an unknown email, so both failures take the same time
         $hash = $user['password_hash'] ?? self::DUMMY_HASH;
         if (!password_verify($password, $hash) || $user === null) {
+            $this->attempts->record($email, $ip);   // counted for the rate limit (never the password)
             throw ApiException::unauthorized(self::LOGIN_FAILED);
         }
+
+        $this->attempts->clearEmail($email);
+        $this->attempts->deleteOld();
 
         if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
             $this->users->updatePasswordHash((int) $user['user_id'], password_hash($password, PASSWORD_DEFAULT));
