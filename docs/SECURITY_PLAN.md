@@ -8,7 +8,7 @@ What Build 2 already does safely (kept in Build 3):
 - SQL values always go in as PDO parameters; `ORDER BY` columns come from an allowlist (`MovieRepository::SORT_COLUMNS`).
 - Every input is validated, and bad input returns `400`/`422` with field details.
 - Errors use one JSON shape with a `requestId`. Stack traces and PHP warnings only go to `logs/app.log`, never to the client.
-- Secrets (`DB_PASS`, `TMDB_API_KEY`) live in `Database/config.local.php`, which is git-ignored. The TMDB key is redacted from logs and never returned.
+- Secrets (`DB_PASS`, `TMDB_API_KEY`) live in `Database/config.local.php`, which is git-ignored. The TMDB key is redacted from logs and never returned. Build 3 extends this to tokens and passwords (section 7).
 - TMDB calls have a 3 s timeout, a 1 MB cap, no redirects, and only a validated numeric `tmdb_id` goes upstream.
 - The pages escape all API data before inserting it into HTML (`esc()` in `public/assets/app.js`).
 - CORS only allows listed origins (`CORS_ALLOWED_ORIGINS`, by default the `client/` dashboard on port 5500), never `*`. `Authorization` is already an allowed header, ready for Build 3 tokens.
@@ -149,3 +149,22 @@ The seed data replaces the `'placeholder'` password hashes with real `password_h
 | 6 | Login rate limit (`login_attempts`) | James |
 | 7 | Tests: every row of section 3 as guest, as the wrong user, as the owner and as an admin; add them to `bin/consumer.php` and Postman | Both |
 | 8 | Update the OpenAPI doc: switch the `x-build3-access` notes to real `security: [bearerAuth]` requirements | James |
+
+## 7. Safe logging (Build 3)
+
+| What | Logged? | How |
+|---|---|---|
+| Tokens, the `Authorization` header | never | `AuthMiddleware` logs only `user=<id>` or the reason (no token, invalid token, malformed header) |
+| Passwords, request bodies | never | bodies are never logged; `zend.exception_ignore_args=1` keeps arguments out of stack traces |
+| Email of a failed login | never | `AUTH login failed user=<id>` or `(unknown account)` |
+| TMDB key | never | removed from TMDB error details, then hidden again by the Logger |
+| 401 / 403 / 429 messages | code only | e.g. `401 GET /v1/auth/me UNAUTHORIZED`, plus one `AUTH 401 ...` line |
+
+`src/Logging/Logger.php` is the safety net: before writing, it replaces anything that looks like a bearer
+token, a 64-character token, `api_key=...` or a password in a query string or JSON body.
+
+Production settings in `public/index.php`: `display_errors=0`, `zend.exception_ignore_args=1`, and Slim's
+`addErrorMiddleware(false, false, false)`. Clients only ever get the standard error body with a `requestId`.
+
+**Check:** `tests/log_check.php` (README, "Safe-logging check"), run after the consumer, Newman and the
+contract check. The result is in `docs/evidence/log_check.txt`.
