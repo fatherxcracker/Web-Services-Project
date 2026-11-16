@@ -38,6 +38,11 @@ def call(label, method, path, token=None, json=None, data=None, headers=None, ex
 def login(email, pw):
     return call('login ' + email, 'POST', '/v1/auth/login', json={'email': email, 'password': pw}, expect=200).json()['token']
 
+try:
+    requests.get(B + '/v1/movies/1', timeout=5)
+except requests.ConnectionError:
+    sys.exit(f'The API is not running at {B}. Start it with: composer start')
+
 rita = login('rita@example.com', 'rita-demo-2026'); pat = login('pat@example.com', 'pat-demo-2026')
 admin = login('admin@example.com', 'admin-demo-2026')
 

@@ -88,7 +88,9 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── js/reviews.js        # reviews list, form, delete
 │   └── css/style.css
 ├── tests/
-│   └── contract_check.py    # checks real responses against docs/openapi.yaml
+│   ├── contract_check.py    # checks real responses against docs/openapi.yaml
+│   ├── composite_check.php  # composite endpoint vs a fake TMDB: success, timeout, broken data, 429...
+│   └── fake-tmdb/router.php # TEST DOUBLE: fake TMDB server with fixture data
 ├── composer.json
 └── README.md
 ```
@@ -320,6 +322,28 @@ python tests/contract_check.py
 ```
 
 It ends with `50 responses match the contract, 0 do not` (exit code 0). It leaves `sam@example.com` blocked for 15 minutes because it tests the login rate limit; run `DELETE FROM login_attempts;` to unblock him.
+
+## Composite check (fake TMDB)
+
+`tests/composite_check.php` shows how `GET /v1/movies/{id}/details` handles TMDB succeeding, being slow, sending broken data or refusing. It runs the API against **`tests/fake-tmdb/router.php`, a test double**: a small fake TMDB server with fixture data (nothing comes from the real TMDB), whose behaviour is picked by the URL (`ok`, `slow`, `malformed`, `wrongshape`, `oversized`, `quota`, `unauthorized`, `notfound`, `servererror`, `redirect`).
+
+With MariaDB running and the database seeded (it starts its own servers on ports 8765 and 8091, so `composer start` can stay running):
+
+```bat
+php tests/composite_check.php
+```
+
+| Scenario | The fake TMDB does | Expected `tmdb` in the response |
+|---|---|---|
+| ok | normal answer | `status: ok` with cast and rating |
+| malformed / wrongshape / oversized | broken JSON / JSON with no title / 1.2 MB body | `unavailable`, `bad_response` |
+| quota | 429 | `unavailable`, `rate_limited` |
+| unauthorized / notfound | 401 / 404 | `unavailable`, `unauthorized` / `not_found` |
+| servererror / redirect | 500 / 302 to another host (never followed) | `unavailable`, `upstream_error` |
+| down | nothing listening | `unavailable`, `unreachable` |
+| slow | waits 6 s | `unavailable`, `timeout` after about 3 s |
+
+Every scenario must return **200 with our own movie and reviews**. Only the `tmdb` part changes, and no request waits longer than about 3 seconds. The script prints a table plus the matching `logs/app.log` line for each one, and ends with `11 of 11 scenarios behaved as expected` (exit code 0). It needs a `TMDB_API_KEY` in `config.local.php`; any value works, because the fake ignores it.
 
 ## Testing
 

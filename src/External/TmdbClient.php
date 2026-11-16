@@ -82,9 +82,11 @@ final class TmdbClient
         }
 
         $data = $this->toPublic($result['raw'], $type);
-        return $data === null
-            ? ['status' => 'unavailable', 'reason' => 'bad_response']
-            : ['status' => 'ok', 'data' => $data];
+        if ($data === null) {
+            $this->logger->warning($requestId, "TMDB {$this->kind($type)}/{$tmdbId}: unexpected data shape (no valid id or title)");
+            return ['status' => 'unavailable', 'reason' => 'bad_response'];
+        }
+        return ['status' => 'ok', 'data' => $data];
     }
 
     // one page (20 titles) of a TMDB list, used by bin/tmdb-import.php
