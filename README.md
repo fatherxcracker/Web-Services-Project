@@ -52,11 +52,12 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 .
 ├── bin/
 │   ├── consumer.php         # PHP client that tests the API over HTTP
+│   ├── db-reset.php         # rebuild the database: schema.sql + seed.sql (deletes data)
 │   ├── tmdb-import.php      # import popular titles from TMDB
 │   └── tmdb-check.php       # look up one title on TMDB
 ├── Database/
-│   ├── config.example.php   # copy to config.local.php (git-ignored)
-│   ├── config.local.php     # your local DB credentials
+│   ├── config.example.php   # every private setting; copy to config.local.php (git-ignored)
+│   ├── config.local.php     # your settings (you create it; never committed)
 │   ├── db.php               # PDO connection (db_connect)
 │   ├── schema.sql           # tables, keys, relationships
 │   ├── seed.sql             # seed data (real movies, sample reviews)
@@ -64,8 +65,11 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   └── empty_fixture.sql    # empty test database for the empty-list check
 ├── docs/
 │   ├── openapi.yaml         # API specification
-│   ├── FORMATS.md           # JSON/XML content negotiation
+│   ├── FORMATS.md           # JSON/XML/YAML content negotiation
 │   ├── SECURITY_PLAN.md     # roles, ownership, public/private routes, login (Build 3)
+│   ├── QA_PLAN.md           # Build 3 test plan
+│   ├── CineCritique.postman_collection.json  # Postman/Newman tests
+│   ├── evidence/            # saved test results
 │   ├── BUILD1_HANDOFF.md    # Build 1 checks
 │   └── BUILD2_HANDOFF.md    # Build 2 requirement -> evidence, what moves to Build 3
 ├── public/                  # web root
@@ -74,12 +78,13 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── movie.html           # single movie page
 │   └── assets/              # app.js, app.css
 ├── src/
-│   ├── Controllers/         # movies, movie details, reviews, watchlist
+│   ├── Controllers/         # movies, movie details, reviews, watchlist, auth
+│   ├── Auth/                # requireUser / requireCurator / requireOwner (401/403)
 │   ├── Repositories/        # SQL for each table
 │   ├── External/            # TMDB client and importer
-│   ├── Middleware/          # request ID, logging, CORS, content negotiation
+│   ├── Middleware/          # request ID, logging, CORS, auth, content negotiation
 │   ├── Errors/              # ApiException + global error handler
-│   ├── Http/                # Accept parsing, XML encoder
+│   ├── Http/                # Accept parsing, XML/YAML encoders, XML decoder (input)
 │   └── Logging/             # logs/app.log writer
 ├── client/                  # separate JS client (other origin, uses CORS)
 │   ├── index.html           # dashboard: movies (James), reviews (Deven)
@@ -87,7 +92,14 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── js/movies.js         # movies list, form, delete
 │   ├── js/reviews.js        # reviews list, form, delete
 │   └── css/style.css
-├── composer.json
+├── tests/
+│   ├── contract_check.py    # checks real responses against docs/openapi.yaml
+│   ├── composite_check.php  # composite endpoint vs a fake TMDB: success, timeout, broken data, 429...
+│   ├── log_check.php        # safe logging: no tokens, passwords or keys in logs/app.log
+│   ├── requirements.txt     # Python packages for the contract check
+│   └── fake-tmdb/router.php # TEST DOUBLE: fake TMDB server with fixture data
+├── composer.json            # dependencies + scripts: start, client, reset-db
+├── composer.lock            # exact package versions
 └── README.md
 ```
 
@@ -95,33 +107,100 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 
 ### Prerequisites
 
-- PHP 8.1+ with `pdo_mysql` enabled
-- Composer
-- MariaDB (e.g. via WAMPoon)
-- Git
+| Tool | Needed for | Minimum | Tested with |
+|---|---|---|---|
+| PHP with `pdo_mysql` (and `curl`, `dom`) | the API | 8.1 | 8.3.6 |
+| Composer | installing Slim | 2.x | 2.8.12 |
+| MariaDB (WAMPoon includes it) | the database | 10.5 | 10.11.14 |
+| Git | cloning | any | |
+| Node.js + Newman (`npm install -g newman`) | the Postman tests | Node 18 | Node 22.23, Newman 6.2.3 |
+| Python + `pip install -r tests/requirements.txt` | the contract check | 3.9 | 3.12, openapi-core 0.23.1 |
 
-### Running the project
+PHP dependencies are pinned in `composer.lock`, so `composer install` installs exactly the versions we used.
 
-1. **Set up the database (first time only).** Start MariaDB in WAMPoon, open phpMyAdmin, and use **Import** to load `Database/schema.sql`, then `Database/seed.sql`. Already have a Build 1 database with data? See [Database: migration and reseed](#database-migration-and-reseed).
-2. **Install and start:**
+### Install from a fresh clone
 
+These steps take an empty machine (with the tools above) to passing tests. Windows commands are shown;
+on macOS/Linux use `cp` instead of `copy`.
+
+1. **Clone the release.**
+   ```bat
+   git clone https://github.com/fatherxcracker/Web-Services-Project.git
+   cd Web-Services-Project
+   git checkout build-3
+   ```
+2. **Install the PHP packages.**
    ```bat
    composer install
+   ```
+3. **Create your private config.** Every setting is explained in the file. The defaults match WAMPoon
+   (user `root`, no password). For the composite check, set `TMDB_API_KEY` to your key, or to any text.
+   ```bat
+   copy Database\config.example.php Database\config.local.php
+   ```
+4. **Create the database and load the demo data.** Start MariaDB in WAMPoon, then:
+   ```bat
+   php bin/db-reset.php
+   ```
+   Expected: `done: 11 titles, 4 users, 14 reviews, 4 watchlist items`. This runs `Database/schema.sql`
+   and then `Database/seed.sql` (same as importing both in phpMyAdmin). It deletes any existing data.
+5. **(Optional) Import real titles from TMDB** (needs a real `TMDB_API_KEY`):
+   ```bat
+   php bin/tmdb-import.php
+   php bin/tmdb-import.php --refresh
+   ```
+6. **Run the API.** Keep this terminal open:
+   ```bat
    composer start
    ```
+   Open http://localhost:8080/movies.html. The demo accounts are listed under
+   [Demo accounts](#demo-accounts-build-3).
+7. **Run the tests** in a second terminal. Reset the data first, because the tests add and delete rows
+   and the login rate limit remembers failed logins:
+   ```bat
+   php bin/db-reset.php
+   php bin/consumer.php
+   newman run docs/CineCritique.postman_collection.json
+   python tests/contract_check.py
+   php tests/composite_check.php
+   php tests/log_check.php
+   ```
+   Expected:
 
-3. Open http://localhost:8080/movies.html.
+   | Command | Last line |
+   |---|---|
+   | `php bin/consumer.php` | `41 passed, 0 failed` |
+   | `newman run ...` | 45 requests, 75 assertions, 0 failed |
+   | `python tests/contract_check.py` | `50 responses match the contract, 0 do not` |
+   | `php tests/composite_check.php` | `11 of 11 scenarios behaved as expected ...` |
+   | `php tests/log_check.php` | `RESULT: clean, nothing sensitive found` |
+
+   Run `php bin/db-reset.php` again before running the suites a second time (the contract check registers
+   `contract_user` and blocks `sam` for the rate-limit test).
+
+**If something goes wrong**
+
+| Symptom | Fix |
+|---|---|
+| Every request returns 500, and the terminal says `config.local.php is missing` | step 3 |
+| 500 and `logs/app.log` says `Connection refused` or `Unknown database` | start MariaDB, then step 4 |
+| `db-reset.php`: `Access denied` | `DB_USER` / `DB_PASS` in `config.local.php` |
+| `Class "Slim\Factory\AppFactory" not found` | step 2 |
+| The contract check says `409` for register, or Postman gets `429` | `php bin/db-reset.php` |
+| `composite_check.php` says `TMDB_API_KEY is not set` | put any text in `TMDB_API_KEY` |
+
+### Endpoints
 
 | Endpoint | Status |
 |---|---|
-| `GET /v1/movies` | Implemented (Build 1) |
-| `GET /v1/movies/{id}` | Implemented (Build 1) |
-| `GET /v1/movies/{id}/details` | Implemented (Build 2): movie + latest reviews + live TMDB data |
-| `POST`/`PUT`/`DELETE /v1/movies` | Implemented (Build 2) |
-| Reviews and watchlists | Implemented (Lab 6 Part 4) |
-| Login and access control | Planned for Build 3. See [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md) |
+| `GET /v1/movies`, `GET /v1/movies/{id}` | Build 1 |
+| `GET /v1/movies/{id}/details` | Build 2: movie + latest reviews + live TMDB data |
+| `POST`/`PUT`/`DELETE /v1/movies` | Build 2; Build 3: curators add and edit, admins delete |
+| Reviews and watchlists (also `/v1/me/watchlist`) | Lab 6 Part 4; Build 3: owner checks |
+| `POST /v1/auth/register`, `login`, `logout`, `GET /v1/auth/me` | Build 3 |
+| JSON, XML and YAML responses; JSON and XML request bodies | Build 2 (JSON/XML), Build 3 (YAML out, XML in) |
 
-Build 1 checks and the relational model are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md). What Build 2 delivers, how to check each requirement and what moves to Build 3 are in [docs/BUILD2_HANDOFF.md](docs/BUILD2_HANDOFF.md). Roles, ownership, public/private routes and the planned login are in [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md).
+The full list is in [docs/openapi.yaml](docs/openapi.yaml). Build 1 checks and the relational model are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md), Build 2 in [docs/BUILD2_HANDOFF.md](docs/BUILD2_HANDOFF.md). Roles, ownership and the access table are in [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md).
 
 ### Database: migration and reseed
 
@@ -136,7 +215,7 @@ Every build changed the database:
 
 **Option A: migrate and keep your data.** In phpMyAdmin, select the `cinecritique` database, click **Import** and choose the migration files, oldest first: only `003_build3.sql` if you have a Build 2 database, or `002_build2.sql` and then `003_build3.sql` if you still have a Build 1 database. Every step checks first and skips what already exists, so a migration is safe to run more than once. One thing to know: migration 003 keeps only the oldest review when a user wrote the same movie more than once, because the new `UNIQUE` key does not allow duplicates. Only the old `placeholder` passwords are replaced, so a password you changed is never overwritten.
 
-**Option B: reseed from scratch** (this deletes all data). In phpMyAdmin, drop every table in `cinecritique`, then **Import** `Database/schema.sql` and after it `Database/seed.sql`, in that order. Afterwards reload the real titles with `php bin/tmdb-import.php` and `php bin/tmdb-import.php --refresh`.
+**Option B: reseed from scratch** (this deletes all data): `php bin/db-reset.php` (or `composer reset-db`). Without the command line: in phpMyAdmin, **Import** `Database/schema.sql` and after it `Database/seed.sql`, in that order. Afterwards reload the real titles with `php bin/tmdb-import.php` and `php bin/tmdb-import.php --refresh`.
 
 Check: `GET /v1/users/1/watchlist` returns items with a `status`, and `GET /v1/movies/1/details` shows TMDB data once a `TMDB_API_KEY` is set. For Build 3, `SELECT user_id, username, role FROM users;` shows the four accounts below, and inserting a second review for the same user and movie fails with a duplicate-key error.
 
@@ -165,11 +244,23 @@ curl -X POST http://localhost:8080/v1/auth/logout -H "Authorization: Bearer <tok
 | Endpoint | Success | Errors |
 |---|---|---|
 | `POST /v1/auth/register` `{"username","email","password"}` | 201, the new user (role `user`, level 1) | 422 invalid fields, 409 email or username taken |
-| `POST /v1/auth/login` `{"email","password"}` | 200, a token valid for 24 hours | 401 "Invalid email or password" (same message for both cases) |
+| `POST /v1/auth/login` `{"email","password"}` | 200, a token valid for 24 hours (`TOKEN_LIFETIME_HOURS` in `config.local.php`) | 401 "Invalid email or password" (same message for both cases); 429 with `Retry-After` after 5 failures for one email (or 20 from one IP) within 15 minutes |
 | `POST /v1/auth/logout` | 204, the token stops working | 401 missing, invalid or expired token |
 | `GET /v1/auth/me` | 200, the logged-in user | 401 |
 
 Only the SHA-256 hash of each token is stored (`api_tokens`), and passwords only as `password_hash()` values. In Postman, put the token under **Authorization → Bearer Token**.
+
+**Who can do what.** Reading movies, details and reviews needs no login. Everything else does (full table in [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md) section 3):
+
+| Action | Allowed for | Otherwise |
+|---|---|---|
+| Add or edit a movie | curators (level 3, e.g. rita) and admins | 401 not logged in, 403 not allowed |
+| Delete a movie | admins | 401 / 403 |
+| Write a review | any logged-in user; the author is always the logged-in user (`userId` in the body is ignored) | 401 |
+| Edit a review / delete a review | its author / its author or an admin | 401 / 403 |
+| Use a watchlist | its owner (an admin may read any watchlist). `/v1/me/watchlist...` works like `/v1/users/{yourId}/watchlist...` | 401 / 403 |
+
+The Postman collection logs in by itself (collection pre-request script), and `bin/consumer.php` logs in as rita and admin.
 
 ## Logs
 
@@ -181,6 +272,32 @@ Every request writes one line to `logs/app.log` (the folder is created automatic
 ```
 
 Every response has an `X-Request-Id` header, and error bodies include the same `requestId`. Search the log for that ID to find the request and, for a 500, the full error and stack trace.
+
+Logins and refused requests get their own `AUTH` line, with the user id only:
+
+```
+INFO    [e0401872d7fa3d42] AUTH login ok user=2
+INFO    [54349c6e47ef3dcb] AUTH login failed user=3
+WARNING [79de3a78cc3aa114] AUTH 403 user=2 POST /v1/movies
+WARNING [b0c6a3b750582f5d] AUTH 401 (no token) POST /v1/movies
+WARNING [3e6f803c78d3c3ad] AUTH 429 (no token) POST /v1/auth/login
+```
+
+**Never logged:** tokens, the `Authorization` header, passwords, emails of failed logins, the TMDB key. `src/Logging/Logger.php` also hides anything that looks like one (`[token hidden]`, `[secret hidden]`, `[key hidden]`) before writing, and stack traces never include function arguments.
+
+### Safe-logging check
+
+`tests/log_check.php` searches the log for `Bearer`, `password`, `api_key`, any 64-character token, the demo passwords and the real TMDB key, and checks that error responses never show PHP errors or stack traces. With `composer start` running:
+
+```bat
+php tests/log_check.php --clear
+php bin/consumer.php
+newman run docs/CineCritique.postman_collection.json
+python tests/contract_check.py
+php tests/log_check.php --save
+```
+
+It should end with `RESULT: clean, nothing sensitive found`. `--save` keeps the result in `docs/evidence/log_check.txt`.
 
 ## TMDB (external movie data)
 
@@ -285,7 +402,8 @@ The **Request log** at the bottom lists every call with its status and `X-Reques
 2. **Details:** the composite endpoint, with our data, reviews and TMDB (or the reason TMDB was unavailable)
 3. **CRUD:** creates a test movie, reads it, updates it, deletes it and checks it's gone, so nothing is left behind
 4. **Errors:** 404, 422 with field details, 400 for broken JSON, 406, and the `requestId` matching `X-Request-Id`
-5. **XML:** the same movie in XML has the same data as in JSON
+5. **XML and YAML:** the same movie in XML and in YAML has the same data as in JSON, and errors come back in YAML too
+6. **XML input:** creates a movie with an XML body and checks it was saved exactly like JSON (title `1984` stays text); broken XML and XXE give 400, a YAML body gives 415
 
 With `composer start` running, open a second terminal in the project folder:
 
@@ -294,7 +412,40 @@ php bin/consumer.php
 php bin/consumer.php --base=http://localhost:8081   :: another server, e.g. the empty test database
 ```
 
-It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `27 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
+It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `36 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
+
+## Contract check (OpenAPI)
+
+`tests/contract_check.py` sends about 50 real requests (successes and every kind of error: 400, 401, 403, 404, 409, 415, 422, 429) and checks each response's status code, headers and body against `docs/openapi.yaml`. Reseed first, then with `composer start` running:
+
+```bat
+pip install -r tests/requirements.txt
+python tests/contract_check.py
+```
+
+It ends with `50 responses match the contract, 0 do not` (exit code 0). It leaves `sam@example.com` blocked for 15 minutes because it tests the login rate limit; run `DELETE FROM login_attempts;` to unblock him.
+
+## Composite check (fake TMDB)
+
+`tests/composite_check.php` shows how `GET /v1/movies/{id}/details` handles TMDB succeeding, being slow, sending broken data or refusing. It runs the API against **`tests/fake-tmdb/router.php`, a test double**: a small fake TMDB server with fixture data (nothing comes from the real TMDB), whose behaviour is picked by the URL (`ok`, `slow`, `malformed`, `wrongshape`, `oversized`, `quota`, `unauthorized`, `notfound`, `servererror`, `redirect`).
+
+With MariaDB running and the database seeded (it starts its own servers on ports 8765 and 8091, so `composer start` can stay running):
+
+```bat
+php tests/composite_check.php
+```
+
+| Scenario | The fake TMDB does | Expected `tmdb` in the response |
+|---|---|---|
+| ok | normal answer | `status: ok` with cast and rating |
+| malformed / wrongshape / oversized | broken JSON / JSON with no title / 1.2 MB body | `unavailable`, `bad_response` |
+| quota | 429 | `unavailable`, `rate_limited` |
+| unauthorized / notfound | 401 / 404 | `unavailable`, `unauthorized` / `not_found` |
+| servererror / redirect | 500 / 302 to another host (never followed) | `unavailable`, `upstream_error` |
+| down | nothing listening | `unavailable`, `unreachable` |
+| slow | waits 6 s | `unavailable`, `timeout` after about 3 s |
+
+Every scenario must return **200 with our own movie and reviews**. Only the `tmdb` part changes, and no request waits longer than about 3 seconds. The script prints a table plus the matching `logs/app.log` line for each one, and ends with `11 of 11 scenarios behaved as expected` (exit code 0). It needs a `TMDB_API_KEY` in `config.local.php`; any value works, because the fake ignores it.
 
 ## Testing
 
@@ -314,7 +465,9 @@ With `composer start` running, open each URL. To see the status code, press **F1
 | Details, no TMDB key | same URL with `TMDB_API_KEY` removed | same movie and reviews, `"tmdb":{"status":"unavailable","reason":"not_configured"}` | 200 |
 | Details, missing movie | http://localhost:8080/v1/movies/9999/details | `"Movie with id 9999 not found"` | 404 |
 
-Create and update need Postman (Body: raw, JSON):
+Create, update and delete need Postman (Body: raw, JSON) and a login: first `POST /v1/auth/login` as rita
+(`{"email":"rita@example.com","password":"rita-demo-2026"}`), then put the token under **Authorization → Bearer Token**.
+Deleting needs the admin account (`admin@example.com` / `admin-demo-2026`). Without a token you get **401**, with pat's **403**.
 
 | Check | Request | Body | Expected |
 |---|---|---|---|
@@ -322,10 +475,10 @@ Create and update need Postman (Body: raw, JSON):
 | Invalid movie | `POST /v1/movies` | `{"title":"","type":"film"}` | **422**, both fields listed |
 | Update movie | `PUT /v1/movies/12` | `{"title":"Heat","type":"movie","releaseYear":1995,"runtimeMinutes":170}` | **200**, updated movie |
 | Update unknown | `PUT /v1/movies/9999` | `{"title":"X","type":"movie"}` | **404** |
-| Delete movie | `DELETE /v1/movies/1` | none | **204**, its reviews and watchlist entries are gone too |
+| Delete movie (admin) | `DELETE /v1/movies/1` | none | **204**, its reviews and watchlist entries are gone too |
 | Delete unknown | `DELETE /v1/movies/9999` | none | **404** |
 
-Re-import `Database/seed.sql` afterwards to reset the data.
+Run `php bin/db-reset.php` afterwards to reset the data.
 
 ### Empty list
 

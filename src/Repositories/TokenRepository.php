@@ -12,7 +12,15 @@ use PDO;
 // - expiry uses the database clock (NOW()), so PHP and MariaDB can't disagree about time zones
 class TokenRepository
 {
-    public const LIFETIME_HOURS = 24;
+    public const LIFETIME_HOURS = 24;     // default; TOKEN_LIFETIME_HOURS in config.local.php changes it
+    private const MAX_LIFETIME_HOURS = 720; // 30 days
+
+    // hours a new token stays valid: TOKEN_LIFETIME_HOURS (1 to 720) if set, otherwise 24
+    public static function lifetimeHours(): int
+    {
+        $hours = defined('TOKEN_LIFETIME_HOURS') ? (int) constant('TOKEN_LIFETIME_HOURS') : self::LIFETIME_HOURS;
+        return max(1, min(self::MAX_LIFETIME_HOURS, $hours));
+    }
 
     private ?PDO $pdo = null;
 
@@ -36,21 +44,23 @@ class TokenRepository
         return preg_match('/^[a-f0-9]{64}$/', $token) === 1;
     }
 
-    // creates a token for the user; returns [token, expiresAt]
+    // creates a token for the user; returns [token, expiresAt as ISO 8601 UTC, e.g. 2026-11-17T20:54:00Z]
     public function issue(int $userId): array
     {
         $token = bin2hex(random_bytes(32));
 
         $stmt = $this->db()->prepare(
             'INSERT INTO api_tokens (token_hash, user_id, expires_at)
-             VALUES (:tokenHash, :userId, NOW() + INTERVAL ' . self::LIFETIME_HOURS . ' HOUR)'
+             VALUES (:tokenHash, :userId, NOW() + INTERVAL ' . self::lifetimeHours() . ' HOUR)'
         );
         $stmt->execute(['tokenHash' => self::hash($token), 'userId' => $userId]);
 
-        $stmt = $this->db()->prepare('SELECT expires_at FROM api_tokens WHERE token_hash = :tokenHash');
+        // UNIX_TIMESTAMP reads expires_at in the database's own time zone, so the ISO 8601 UTC
+        // value below is correct whatever time zone PHP or MariaDB is set to
+        $stmt = $this->db()->prepare('SELECT UNIX_TIMESTAMP(expires_at) FROM api_tokens WHERE token_hash = :tokenHash');
         $stmt->execute(['tokenHash' => self::hash($token)]);
 
-        return [$token, (string) $stmt->fetchColumn()];
+        return [$token, gmdate('Y-m-d\TH:i:s\Z', (int) $stmt->fetchColumn())];
     }
 
     // the user behind a token, or null if the token is unknown or expired

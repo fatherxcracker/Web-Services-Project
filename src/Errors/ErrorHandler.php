@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Errors;
 
 use App\Http\Negotiator;
-use App\Http\XmlEncoder;
 use App\Logging\Logger;
 use JsonException;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -16,8 +15,8 @@ use Slim\Exception\HttpNotFoundException;
 use Throwable;
 
 // global exception handler: every error in the app ends up here
-// and leaves as the same safe shape (JSON by default, XML if the client's Accept asks for XML):
-// {"error":{"status":404,"code":"NOT_FOUND","message":"...","requestId":"..."}}
+// and leaves as the same safe shape (JSON by default, XML or YAML if the client's Accept asks for it):
+// {"error":{"status":404,"code":"NOT_FOUND","message":"...","requestId":"..."}}  (or the same in XML / YAML)
 // stack traces and PHP warnings are only written to the log, never sent to the client
 class ErrorHandler
 {
@@ -31,6 +30,7 @@ class ErrorHandler
         409 => 'CONFLICT',
         415 => 'UNSUPPORTED_MEDIA_TYPE',
         422 => 'VALIDATION_FAILED',
+        429 => 'RATE_LIMITED',
         500 => 'INTERNAL_ERROR',
     ];
 
@@ -71,14 +71,19 @@ class ErrorHandler
             $response = $response->withHeader('Allow', implode(', ', $e->getAllowedMethods()));
         }
 
+        // headers an ApiException asks for, e.g. Retry-After on a 429
+        if ($e instanceof ApiException) {
+            foreach ($e->getHeaders() as $name => $value) {
+                $response = $response->withHeader($name, $value);
+            }
+        }
+
         // RFC 9110: a 401 must say which authentication scheme to use
         if ($status === 401) {
             $response = $response->withHeader('WWW-Authenticate', 'Bearer');
         }
 
-        $body = $format === Negotiator::XML
-            ? XmlEncoder::encode(['error' => $error])
-            : json_encode(['error' => $error], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $body = Negotiator::encode(['error' => $error], $format);
 
         $response->getBody()->write($body);
         return $response;
@@ -113,12 +118,16 @@ class ErrorHandler
 
     // 4xx = client mistake, one short line; 5xx = our bug, full exception with stack trace
     // (the RequestLoggingMiddleware also writes the method/path/status line with the same request ID)
+    // 401, 403 and 429 log only the code: their messages are about logins and tokens, and the
+    // AuthMiddleware already writes an "AUTH ..." line with the user id (never the token or password)
     private function log(Request $request, Throwable $e, int $status, string $requestId): void
     {
         $line = sprintf('%d %s %s', $status, $request->getMethod(), $request->getUri()->getPath());
 
         if ($status >= 500) {
             $this->logger->error($requestId, $line, $e);
+        } elseif (in_array($status, [401, 403, 429], true)) {
+            $this->logger->warning($requestId, $line . ' ' . self::CODES[$status]);
         } else {
             $this->logger->warning($requestId, $line . ' ' . $e->getMessage());
         }

@@ -82,9 +82,11 @@ final class TmdbClient
         }
 
         $data = $this->toPublic($result['raw'], $type);
-        return $data === null
-            ? ['status' => 'unavailable', 'reason' => 'bad_response']
-            : ['status' => 'ok', 'data' => $data];
+        if ($data === null) {
+            $this->logger->warning($requestId, "TMDB {$this->kind($type)}/{$tmdbId}: unexpected data shape (no valid id or title)");
+            return ['status' => 'unavailable', 'reason' => 'bad_response'];
+        }
+        return ['status' => 'ok', 'data' => $data];
     }
 
     // one page (20 titles) of a TMDB list, used by bin/tmdb-import.php
@@ -148,7 +150,7 @@ final class TmdbClient
     private function getJson(string $path, array $query, string $requestId): array
     {
         if (trim($this->apiKey) === '') {
-            return $this->unavailable('not_configured', $requestId, 'TMDB_API_KEY is not set');
+            return $this->unavailable('not_configured', $requestId, 'no TMDB key in config.local.php');
         }
 
         $url = $this->baseUrl . '/' . $path . '?' . http_build_query(

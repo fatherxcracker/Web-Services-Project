@@ -1,0 +1,35 @@
+Fresh-install check (issue: Reproducible release), 2026-11-16T21:44Z
+
+Environment: test machine (Linux), PHP 8.3.6, MariaDB 10.11.14, Composer 2.8.12, Node 22.23, Newman 6.2.3, Python 3.13
+Starting point: a copy of the repository without the git-ignored files (no vendor/, no config.local.php,
+no logs/) and NO cinecritique database (dropped first).
+
+Followed README "Install from a fresh clone" exactly:
+  2. composer install                          -> vendor/ created from composer.lock
+  3. copy config.example.php config.local.php  -> TMDB_API_KEY set to 'test' for the composite check
+  4. php bin/db-reset.php                      -> done: 11 titles, 4 users, 14 reviews, 4 watchlist items
+  6. composer start                            -> http://localhost:8080/movies.html 200
+  7. php bin/db-reset.php, then:
+     php bin/consumer.php                      -> 41 passed, 0 failed
+     newman run docs/CineCritique.postman_collection.json -> 45 requests, 75 assertions, 0 failed
+     python tests/contract_check.py            -> 50 responses match the contract, 0 do not
+     php tests/composite_check.php             -> 11 of 11 scenarios behaved as expected
+     php tests/log_check.php                   -> RESULT: clean, nothing sensitive found
+  Second round (db-reset, consumer, newman, contract): same results.
+
+Also checked:
+  - db-reset.php gives the same database as importing schema.sql + seed.sql in phpMyAdmin/mysql
+    (mysqldump identical except reviews.created_at timestamps)
+  - db-reset.php works when the database does not exist yet
+  - TOKEN_LIFETIME_HOURS = 2 in config.local.php -> login expiresAt is 2.0 hours away
+  - without config.local.php: the API answers 500 and the server log says
+    "Database/config.local.php is missing: copy Database/config.example.php to it and fill it in";
+    db-reset.php prints the same advice
+
+Gaps found by the first attempt and fixed in this issue:
+  - the README never said to create config.local.php (every request was a 500)
+  - no way to reset the database without phpMyAdmin or the mysql command (added bin/db-reset.php)
+  - with no TMDB key, the log line "TMDB_API_KEY is not set" made log_check report "api_key"
+    (message reworded; it was a setting name, never a key)
+  - log_check said "clean" for an empty log (now fails below 50 lines)
+  - Postman steps in "Testing" did not mention login (POST/PUT/DELETE now need a token)

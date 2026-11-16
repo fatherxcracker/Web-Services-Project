@@ -11,9 +11,10 @@ declare(strict_types=1);
 // It walks through the main features and checks every answer:
 //   1. list movies (filter, sort, pagination, following the "next" link)
 //   2. the composite details endpoint (our data + reviews + TMDB)
-//   3. create -> read -> update -> delete a movie (cleans up after itself)
+//   3. create -> read -> update -> delete a movie as the right roles (cleans up after itself),
+//      after checking that a guest gets 401 and a normal user gets 403
 //   4. error handling: 404, 422, 400, 406
-//   5. XML output carries the same data as JSON
+//   5. XML and YAML output carry the same data as JSON
 // Exit code 0 = every check passed, 1 = something failed, 2 = the API is not running
 // or can't reach its database.
 
@@ -46,6 +47,14 @@ function api(string $method, string $path, ?array $json = null, array $headers =
         $headers += ['Content-Type' => 'application/json'];
     }
     return request($method, $base . $path, $headers, $body);
+}
+
+// logs in with a demo account (README) and returns the header to send on protected requests
+function login(string $email, string $password): array
+{
+    $res = api('POST', '/v1/auth/login', ['email' => $email, 'password' => $password]);
+    check($res['status'] === 200 && isset($res['json']['token']), "login as {$email} -> {$res['status']}");
+    return ['Authorization' => 'Bearer ' . ($res['json']['token'] ?? 'none')];
 }
 
 function request(string $method, string $url, array $headers, ?string $body): array
@@ -205,8 +214,18 @@ try {
     section('3. Create, read, update and delete a movie');
 
     $new = ['title' => 'Consumer Test Movie', 'type' => 'movie', 'releaseYear' => 2024, 'genre' => 'Drama'];
+
+    // Build 3: adding a movie needs a curator (401 for a guest, 403 for a normal user)
     $res = api('POST', '/v1/movies', $new);
-    check($res['status'] === 201, "POST /v1/movies -> {$res['status']}");
+    check($res['status'] === 401 && errorCode($res) === 'UNAUTHORIZED', "POST /v1/movies without login -> {$res['status']}");
+    $pat = login('pat@example.com', 'pat-demo-2026');       // level 1: a normal user
+    $res = api('POST', '/v1/movies', $new, $pat);
+    check($res['status'] === 403 && errorCode($res) === 'FORBIDDEN', "POST /v1/movies as a normal user -> {$res['status']}");
+
+    $curator = login('rita@example.com', 'rita-demo-2026'); // level 3: may add and edit movies
+    $admin = login('admin@example.com', 'admin-demo-2026'); // only admins may delete movies
+    $res = api('POST', '/v1/movies', $new, $curator);
+    check($res['status'] === 201, "POST /v1/movies as a curator -> {$res['status']}");
 
     $id = $res['json']['id'] ?? null;
     $location = $res['headers']['location'] ?? '';
@@ -219,11 +238,13 @@ try {
 
             $updated = $new + ['runtimeMinutes' => 101];
             $updated['title'] = 'Consumer Test Movie (edited)';
-            $res = api('PUT', $location, $updated);
+            $res = api('PUT', $location, $updated, $curator);
             check($res['status'] === 200 && ($res['json']['runtimeMinutes'] ?? null) === 101, "PUT {$location} -> {$res['status']}, runtime now 101");
         } finally {
             // always clean up, even if a check above threw
-            $res = api('DELETE', $location);
+            $res = api('DELETE', $location, null, $curator);
+            check($res['status'] === 403, "DELETE {$location} as a curator -> {$res['status']} (admins only)");
+            $res = api('DELETE', $location, null, $admin);
             check($res['status'] === 204 && $res['body'] === '', "DELETE {$location} -> {$res['status']} with an empty body");
         }
 
@@ -241,12 +262,12 @@ try {
     check(($res['json']['error']['requestId'] ?? '') === ($res['headers']['x-request-id'] ?? 'x'),
         'error requestId matches the X-Request-Id header');
 
-    $res = api('POST', '/v1/movies', ['title' => '', 'type' => 'film']);
+    $res = api('POST', '/v1/movies', ['title' => '', 'type' => 'film'], $curator ?? []);
     $fields = array_column($res['json']['error']['details'] ?? [], 'field');
     check($res['status'] === 422 && errorCode($res) === 'VALIDATION_FAILED', "invalid movie -> {$res['status']} " . errorCode($res));
     check(in_array('title', $fields, true) && in_array('type', $fields, true), 'both bad fields are listed: ' . implode(', ', $fields));
 
-    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/json', 'Accept' => 'application/json'], '{broken');
+    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/json', 'Accept' => 'application/json'] + ($curator ?? []), '{broken');
     check($res['status'] === 400 && errorCode($res) === 'BAD_REQUEST', "broken JSON -> {$res['status']} " . errorCode($res));
 
     $res = api('GET', '/v1/movies?sort=director');
@@ -258,7 +279,7 @@ try {
     // -----------------------------------------------------------------------------------
     // 5. XML carries the same data as JSON
     // -----------------------------------------------------------------------------------
-    section('5. XML output');
+    section('5. XML and YAML output');
 
     $json = api('GET', "/v1/movies/{$firstId}");
     $xmlRes = api('GET', "/v1/movies/{$firstId}", null, ['Accept' => 'application/xml']);
@@ -272,6 +293,50 @@ try {
         check((string) $xml->title === ($json['json']['title'] ?? null) && (int) $xml->id === $firstId,
             "same title in XML and JSON: \"{$xml->title}\"");
     }
+
+    // YAML: every string is double-quoted, so the title line is exactly title: "<json-encoded title>"
+    $yamlRes = api('GET', "/v1/movies/{$firstId}", null, ['Accept' => 'application/yaml']);
+    check($yamlRes['status'] === 200 && str_starts_with($yamlRes['headers']['content-type'] ?? '', 'application/yaml'),
+        'Accept: application/yaml -> ' . ($yamlRes['headers']['content-type'] ?? '?'));
+    $titleLine = 'title: ' . json_encode($json['json']['title'] ?? '', JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    check(str_starts_with($yamlRes['body'], "---\n") && str_contains($yamlRes['body'], "\nid: {$firstId}\n")
+        && str_contains($yamlRes['body'], "\n{$titleLine}\n"), "same id and title in YAML and JSON ({$titleLine})");
+
+    $res = api('GET', '/v1/movies/999999', null, ['Accept' => 'application/yaml']);
+    check($res['status'] === 404 && str_contains($res['body'], 'code: "NOT_FOUND"'), "errors in YAML too -> {$res['status']}");
+
+    // -----------------------------------------------------------------------------------
+    // 6. XML request bodies are read exactly like JSON ones
+    // -----------------------------------------------------------------------------------
+    section('6. XML input');
+
+    $xmlBody = '<request><title>1984</title><type>movie</type><releaseYear>1984</releaseYear>'
+        . '<genre>Drama &amp; Sci-Fi</genre><posterUrl nil="true"/></request>';
+    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/xml', 'Accept' => 'application/json'] + $curator, $xmlBody);
+    $xmlId = $res['json']['id'] ?? null;
+    check($res['status'] === 201 && is_int($xmlId), "POST /v1/movies with an XML body -> {$res['status']}");
+
+    if (is_int($xmlId)) {
+        try {
+            $got = api('GET', "/v1/movies/{$xmlId}")['json'] ?? [];
+            // the title "1984" must stay text, the year must become a number
+            check(($got['title'] ?? null) === '1984' && ($got['releaseYear'] ?? null) === 1984
+                && ($got['genre'] ?? null) === 'Drama & Sci-Fi' && array_key_exists('posterUrl', $got) && $got['posterUrl'] === null,
+                'saved the same as JSON: title "1984" (text), releaseYear 1984 (number), posterUrl null');
+        } finally {
+            api('DELETE', "/v1/movies/{$xmlId}", null, $admin);
+        }
+    }
+
+    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/xml', 'Accept' => 'application/json'] + $curator, '<request><title>x</title');
+    check($res['status'] === 400 && errorCode($res) === 'BAD_REQUEST', "broken XML -> {$res['status']} " . errorCode($res));
+
+    $xxe = '<!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]><request><title>&x;</title><type>movie</type></request>';
+    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/xml', 'Accept' => 'application/json'] + $curator, $xxe);
+    check($res['status'] === 400, "XML with a DOCTYPE/entity (XXE) -> {$res['status']}");
+
+    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/yaml', 'Accept' => 'application/json'] + $curator, "title: x\n");
+    check($res['status'] === 415 && errorCode($res) === 'UNSUPPORTED_MEDIA_TYPE', "YAML body -> {$res['status']} (not supported)");
 } catch (Throwable $e) {
     $failed++;
     echo "\n  [FAIL] stopped early: {$e->getMessage()}\n";

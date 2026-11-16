@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CineCritique API
-  version: 1.2.0-build2
+  version: 1.3.0-build3
   license:
     name: Educational use only
     url: https://github.com/Superdev514/Web-Services-Project
@@ -17,26 +17,38 @@ info:
       `POST /v1/movies/{id}/reviews` (validation), `GET`/`PUT`/`DELETE /v1/reviews/{id}`.
     - IMPLEMENTED (Lab 6 Part 4): `GET`/`POST /v1/users/{userId}/watchlist`,
       `GET`/`PUT`/`DELETE /v1/users/{userId}/watchlist/{movieId}`.
-    - PLANNED: every operation tagged **Planned** below. They are documented for
-      design only. They are **not routed** in the service and currently return 404.
+    - IMPLEMENTED (Build 3): `POST /v1/auth/register`, `POST /v1/auth/login` (rate-limited),
+      `POST /v1/auth/logout`, `GET /v1/auth/me`, and `/v1/me/watchlist...` (the same as
+      `/v1/users/{userId}/watchlist...` for the logged-in user).
 
-    **Security (planned for Build 3, see docs/SECURITY_PLAN.md)**
-    - Today every route is public. Each operation's `x-build3-access` field says who will be
-      allowed to call it in Build 3: `public`, `user`, `owner`, `owner-or-admin`, `curator` or `admin`.
-    - Login gives an opaque bearer token: `Authorization: Bearer <token>` (scheme `bearerAuth`).
-    - 401 `UNAUTHORIZED` = no/invalid/expired token; 403 `FORBIDDEN` = logged in but not allowed.
-      These are documented as planned responses below and are not returned yet.
+    **Security (Build 3, see docs/SECURITY_PLAN.md)**
+    - Log in with `POST /v1/auth/login` to get an opaque bearer token, then send
+      `Authorization: Bearer <token>` (scheme `bearerAuth`). Tokens last 24 hours; logout revokes them.
+    - Operations with no `security` requirement are public. Each operation's `x-access` says who may
+      call it: `public`, `user`, `owner`, `owner-or-admin`, `curator` (level 3) or `admin`.
+    - **401** `UNAUTHORIZED` (with `WWW-Authenticate: Bearer`) = no token, or an invalid or expired one.
+      **403** `FORBIDDEN` = logged in, but the wrong role or someone else's review / watchlist.
+      A bad token on a public route is ignored: the request is answered as for a guest.
+    - The author of a review and the owner of a watchlist always come from the token, never from the body.
+    - **429** `RATE_LIMITED` (with `Retry-After`) after 5 failed logins for one email, or 20 from one IP,
+      within 15 minutes.
 
     **Content negotiation (all /v1 routes)** - see docs/FORMATS.md for the full matrix
-    - Output: `application/json` (default) or `application/xml` (also `text/xml`), chosen by
-      the `Accept` header with q-values. No `Accept`, `*/*` or a browser `Accept` (contains
-      `text/html`) gives JSON. Errors follow the same rule.
-    - An `Accept` header that allows neither JSON nor XML returns **406** (in JSON).
-    - XML carries exactly the same data as JSON: root `<response>`, list entries `<item>`,
-      null values as `<field nil="true"/>`.
+    - Output: `application/json` (default), `application/xml` (also `text/xml`) or
+      `application/yaml` (also `text/yaml`, `application/x-yaml`), chosen by the `Accept` header
+      with q-values. No `Accept`, `*/*` or a browser `Accept` (contains `text/html`) gives JSON.
+      Errors follow the same rule.
+    - An `Accept` header that allows none of these returns **406** (in JSON).
+    - XML and YAML carry exactly the same data as JSON. XML: root `<response>`, list entries
+      `<item>`, null values as `<field nil="true"/>`. YAML: block style, every string double-quoted
+      (so text like "yes" or "12:30" stays text), `null`, `[]` for an empty list.
     - Every response has `Vary: Accept` and `X-Request-Id` headers.
-    - Input: `POST`/`PUT`/`PATCH` bodies must be `application/json`, otherwise **415**.
-      XML request bodies are planned for Build 3.
+    - Input: `POST`/`PUT`/`PATCH` bodies may be `application/json` or `application/xml`
+      (`text/xml` also works); anything else, YAML included, gives **415**. An XML body is flat:
+      `<request><title>Heat</title><releaseYear>1995</releaseYear></request>`, null as
+      `<field nil="true"/>`. Only number fields (`releaseYear`, `runtimeMinutes`, `rating`, `movieId`)
+      become numbers; everything else stays text. Broken XML, a DOCTYPE/entities, nested or repeated
+      fields, or more than 64 KB give **400**.
 
     **CORS (all /v1 routes)** - browser clients on another origin (the `client/` dashboard on
     http://localhost:5500) are allowed; the list is `CORS_ALLOWED_ORIGINS` in config.local.php.
@@ -44,8 +56,8 @@ info:
       `Access-Control-Allow-Methods`, `-Allow-Headers` and `-Max-Age: 600`; another origin gives **403**.
     - Responses to an allowed origin, errors included, carry `Access-Control-Allow-Origin`,
       `Access-Control-Expose-Headers: Location, X-Request-Id` and `Vary: Origin`.
-# Every endpoint is public in Build 2. Build 3 adds bearerAuth to the operations
-# whose x-build3-access is not "public" (see docs/SECURITY_PLAN.md).
+# Public by default; protected operations list `security: [bearerAuth]` themselves
+# (see x-access on each operation and docs/SECURITY_PLAN.md)
 security: []
 servers:
   - url: http://localhost:8080
@@ -57,15 +69,15 @@ tags:
     description: Implemented in Lab 6 Part 4
   - name: Watchlist
     description: Implemented in Lab 6 Part 4
-  - name: Planned
-    description: Designed but NOT implemented yet (Build 3)
+  - name: Auth
+    description: Accounts and login, implemented in Build 3
 
 paths:
   /v1/movies:
     get:
       tags: [Movies]
       operationId: listMovies
-      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: public
       summary: List movies and series (paginated, filterable, sortable)
       description: |
         Returns one page of movies/series.
@@ -94,6 +106,9 @@ paths:
           description: One page of movies (may be empty)
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/MovieList'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/MovieList'
             application/json:
@@ -192,12 +207,14 @@ paths:
     post:
       tags: [Movies]
       operationId: createMovie
-      x-build3-access: curator   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: curator
+      security:
+        - bearerAuth: []
       summary: Add a movie or series
       description: |
         Creates a movie. `title` and `type` are required; the other fields are optional
         (missing or null). All field errors are reported together in one 422.
-        Open to everyone until login exists; Build 3 limits it to admin/high-level users.
+        Curators (level 3) and admins only: 401 when not logged in, 403 for other users.
       requestBody:
         required: true
         content:
@@ -211,7 +228,23 @@ paths:
               runtimeMinutes: 170
               genre: Crime
               synopsis: A detective chases a crew of professional thieves across Los Angeles.
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/MovieInput'
+            example: |
+              <request>
+                <title>Heat</title>
+                <type>movie</type>
+                <releaseYear>1995</releaseYear>
+                <runtimeMinutes>170</runtimeMinutes>
+                <genre>Crime</genre>
+                <synopsis>A detective chases a crew of professional thieves across Los Angeles.</synopsis>
+              </request>
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '201':
           description: Movie created
           headers:
@@ -222,6 +255,9 @@ paths:
                 example: /v1/movies/12
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Movie'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Movie'
             application/json:
@@ -278,7 +314,7 @@ paths:
     get:
       tags: [Movies]
       operationId: getMovie
-      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: public
       summary: Get one movie or series by id
       parameters:
         - $ref: '#/components/parameters/MovieId'
@@ -287,6 +323,9 @@ paths:
           description: The movie exists
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Movie'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Movie'
             application/json:
@@ -323,12 +362,14 @@ paths:
     put:
       tags: [Movies]
       operationId: updateMovie
-      x-build3-access: curator   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: curator
+      security:
+        - bearerAuth: []
       summary: Replace a movie's details
       description: |
         Full replacement: send every field you want to keep. Optional fields that are
         missing or null are cleared. The id, the reviews and the rating are not changed.
-        Same validation as POST. Build 3 limits it to admin/high-level users.
+        Same validation as POST. Curators (level 3) and admins only (401 / 403).
       parameters:
         - $ref: '#/components/parameters/MovieId'
       requestBody:
@@ -344,11 +385,30 @@ paths:
               runtimeMinutes: 170
               genre: Crime
               synopsis: A detective chases a crew of professional thieves across Los Angeles.
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/MovieInput'
+            example: |
+              <request>
+                <title>Heat</title>
+                <type>movie</type>
+                <releaseYear>1995</releaseYear>
+                <runtimeMinutes>170</runtimeMinutes>
+                <genre>Crime</genre>
+                <synopsis>A detective chases a crew of professional thieves across Los Angeles.</synopsis>
+              </request>
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: The updated movie
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Movie'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Movie'
             application/json:
@@ -405,15 +465,21 @@ paths:
     delete:
       tags: [Movies]
       operationId: deleteMovie
-      x-build3-access: admin   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: admin
+      security:
+        - bearerAuth: []
       summary: Delete a movie or series
       description: |
         Deletes the movie together with its reviews and watchlist entries, in one
         database transaction (all or nothing). Returns **204** with an empty body.
-        Build 3 limits it to admin users.
+        Admins only: 401 when not logged in, 403 for everyone else (curators included).
       parameters:
         - $ref: '#/components/parameters/MovieId'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '204':
           description: Deleted (no body)
         '404':
@@ -437,7 +503,7 @@ paths:
     get:
       tags: [Movies]
       operationId: getMovieDetails
-      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: public
       summary: Movie + latest reviews + live TMDB data in one response
       description: |
         Composite endpoint used by movie.html.
@@ -454,6 +520,9 @@ paths:
           description: The movie exists (TMDB data may be unavailable)
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/MovieDetails'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/MovieDetails'
             application/json:
@@ -554,7 +623,7 @@ paths:
     get:
       tags: [Reviews]
       operationId: listMovieReviews
-      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: public
       summary: List reviews for a movie (paginated, filterable)
       description: |
         Returns one page of reviews for the movie, ordered by review id, wrapped in a
@@ -572,6 +641,9 @@ paths:
           description: One page of reviews
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/ReviewList'
             application/json:
@@ -624,11 +696,14 @@ paths:
     post:
       tags: [Reviews]
       operationId: createReview
-      x-build3-access: user   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: user
+      security:
+        - bearerAuth: []
       summary: Write and rate a review
       description: |
-        Creates a review for the movie. Until login exists (Build 3) the author is
-        sent as `userId` in the body. All field errors are reported together in one 422.
+        Creates a review for the movie as the logged-in user (401 when not logged in). The author
+        always comes from the token: a `userId` in the body is ignored, so nobody can post as
+        someone else. All field errors are reported together in one 422.
         A user can review a movie only once: a second review by the same user returns **409**.
       parameters:
         - $ref: '#/components/parameters/MovieId'
@@ -639,10 +714,19 @@ paths:
             schema:
               $ref: '#/components/schemas/ReviewInput'
             example:
-              userId: 2
               rating: 8
               body: Great pacing and a fantastic cast.
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+            example: |
+              <request>
+                <rating>8</rating>
+                <body>Great pacing and a fantastic cast.</body>
+              </request>
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '201':
           description: Review created
           headers:
@@ -653,6 +737,9 @@ paths:
                 example: /v1/reviews/15
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Review'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Review'
             application/json:
@@ -722,7 +809,7 @@ paths:
     get:
       tags: [Reviews]
       operationId: getReview
-      x-build3-access: public   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: public
       summary: Get one review by id
       parameters:
         - name: reviewId
@@ -738,6 +825,9 @@ paths:
           description: The review exists
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Review'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Review'
             application/json:
@@ -763,7 +853,9 @@ paths:
     put:
       tags: [Reviews]
       operationId: updateReview
-      x-build3-access: owner   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: owner
+      security:
+        - bearerAuth: []
       summary: Replace a review's rating and body
       description: |
         Replaces `rating` and `body`. The movie and the author of a review cannot be
@@ -786,11 +878,26 @@ paths:
             example:
               rating: 9
               body: Even better on a second watch.
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/ReviewUpdate'
+            example: |
+              <request>
+                <rating>9</rating>
+                <body>Even better on a second watch.</body>
+              </request>
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: The updated review
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Review'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Review'
             application/json:
@@ -844,7 +951,9 @@ paths:
     delete:
       tags: [Reviews]
       operationId: deleteReview
-      x-build3-access: owner-or-admin   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: owner-or-admin
+      security:
+        - bearerAuth: []
       summary: Delete a review
       parameters:
         - name: reviewId
@@ -856,6 +965,10 @@ paths:
             minimum: 1
           example: 1
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '204':
           description: Review deleted (no response body)
         '404':
@@ -879,7 +992,9 @@ paths:
     get:
       tags: [Watchlist]
       operationId: getWatchlist
-      x-build3-access: owner-or-admin   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: owner-or-admin
+      security:
+        - bearerAuth: []
       summary: Get a user's watchlist (paginated, filterable)
       description: |
         Returns one page of the user's watchlist, ordered by movie id, wrapped in a
@@ -894,6 +1009,10 @@ paths:
         - $ref: '#/components/parameters/Genre'
         - $ref: '#/components/parameters/MovieType'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: One page of the watchlist
           content:
@@ -936,12 +1055,14 @@ paths:
     post:
       tags: [Watchlist]
       operationId: addToWatchlist
-      x-build3-access: owner   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: owner
+      security:
+        - bearerAuth: []
       summary: Add a movie to a user's watchlist
       description: |
         Adds a movie to the watchlist. `status` is optional and defaults to `planned`.
-        Until login exists (Build 3) the user comes from the URL. Adding a movie that is
-        already on the list returns **409**.
+        A watchlist is private: `{userId}` must be the logged-in user, otherwise 403.
+        Adding a movie that is already on the list returns **409**.
       parameters:
         - $ref: '#/components/parameters/UserId'
       requestBody:
@@ -953,7 +1074,19 @@ paths:
             example:
               movieId: 3
               status: planned
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/WatchlistInput'
+            example: |
+              <request>
+                <movieId>3</movieId>
+                <status>planned</status>
+              </request>
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '201':
           description: Movie added
           headers:
@@ -1005,12 +1138,18 @@ paths:
     get:
       tags: [Watchlist]
       operationId: getWatchlistItem
-      x-build3-access: owner-or-admin   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: owner-or-admin
+      security:
+        - bearerAuth: []
       summary: Get one watchlist item
       parameters:
         - $ref: '#/components/parameters/UserId'
         - $ref: '#/components/parameters/WatchMovieId'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: The item exists
           content:
@@ -1037,7 +1176,9 @@ paths:
     put:
       tags: [Watchlist]
       operationId: updateWatchlistItem
-      x-build3-access: owner   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: owner
+      security:
+        - bearerAuth: []
       summary: Change the status of a watchlist item
       description: Replaces the `status` of an existing item. `status` is required.
       parameters:
@@ -1051,7 +1192,18 @@ paths:
               $ref: '#/components/schemas/WatchlistUpdate'
             example:
               status: watched
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/WatchlistUpdate'
+            example: |
+              <request>
+                <status>watched</status>
+              </request>
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: The updated item
           content:
@@ -1084,12 +1236,282 @@ paths:
     delete:
       tags: [Watchlist]
       operationId: removeFromWatchlist
-      x-build3-access: owner   # planned, not enforced yet (docs/SECURITY_PLAN.md)
+      x-access: owner
+      security:
+        - bearerAuth: []
       summary: Remove a movie from a user's watchlist
       parameters:
         - $ref: '#/components/parameters/UserId'
         - $ref: '#/components/parameters/WatchMovieId'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '204':
+          description: Item removed (no response body)
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie 9999 is not on the watchlist of user 1
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+
+  # The same watchlist operations for the logged-in user, without knowing their own id
+  /v1/me/watchlist:
+    get:
+      tags: [Watchlist]
+      operationId: getMyWatchlist
+      x-access: user
+      security:
+        - bearerAuth: []
+      summary: Get your own watchlist (paginated, filterable)
+      description: |
+        Returns one page of the user's watchlist, ordered by movie id, wrapped in a
+        `metadata` + `data` envelope. `page` and `limit` are clamped to safe values
+        (page >= 1, limit 1-50, default 5). An empty watchlist returns **200** with an
+        empty `data` array.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/WatchStatus'
+        - $ref: '#/components/parameters/Genre'
+        - $ref: '#/components/parameters/MovieType'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: One page of the watchlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchlistList'
+              example:
+                metadata:
+                  page: 1
+                  limit: 5
+                  totalItems: 2
+                  totalPages: 1
+                data:
+                  - userId: 3
+                    movieId: 1
+                    title: Star Wars
+                    type: movie
+                    genre: Sci-Fi
+                    releaseYear: 1977
+                    status: watched
+        '404':
+          description: No user with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: User with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    post:
+      tags: [Watchlist]
+      operationId: addToMyWatchlist
+      x-access: user
+      security:
+        - bearerAuth: []
+      summary: Add a movie to your own watchlist
+      description: |
+        Adds a movie to the watchlist. `status` is optional and defaults to `planned`.
+        The list of the logged-in user. Adding a movie that is already on the list returns **409**.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WatchlistInput'
+            example:
+              movieId: 3
+              status: planned
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/WatchlistInput'
+            example: |
+              <request>
+                <movieId>3</movieId>
+                <status>planned</status>
+              </request>
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '201':
+          description: Movie added
+          headers:
+            Location:
+              description: URL of the new watchlist item
+              schema:
+                type: string
+                example: /v1/users/1/watchlist/3
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No user with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: User with id 9999 not found
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          description: The movie is already on this user's watchlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 409
+                  code: CONFLICT
+                  message: Movie 3 is already on the watchlist of user 1
+                  requestId: c470fd91978a4149
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/me/watchlist/{movieId}:
+    get:
+      tags: [Watchlist]
+      operationId: getMyWatchlistItem
+      x-access: user
+      security:
+        - bearerAuth: []
+      summary: Get one item of your own watchlist
+      parameters:
+        - $ref: '#/components/parameters/WatchMovieId'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: The item exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+        '404':
+          description: That movie is not on this user's watchlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie 9999 is not on the watchlist of user 1
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    put:
+      tags: [Watchlist]
+      operationId: updateMyWatchlistItem
+      x-access: user
+      security:
+        - bearerAuth: []
+      summary: Change the status of an item on your own watchlist
+      description: Replaces the `status` of an existing item. `status` is required.
+      parameters:
+        - $ref: '#/components/parameters/WatchMovieId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WatchlistUpdate'
+            example:
+              status: watched
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/WatchlistUpdate'
+            example: |
+              <request>
+                <status>watched</status>
+              </request>
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: The updated item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: That movie is not on this user's watchlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 404
+                  code: NOT_FOUND
+                  message: Movie 9999 is not on the watchlist of user 1
+                  requestId: c470fd91978a4149
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    delete:
+      tags: [Watchlist]
+      operationId: removeFromMyWatchlist
+      x-access: user
+      security:
+        - bearerAuth: []
+      summary: Remove a movie from your own watchlist
+      parameters:
+        - $ref: '#/components/parameters/WatchMovieId'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '204':
           description: Item removed (no response body)
         '404':
@@ -1112,89 +1534,142 @@ paths:
 
   /v1/auth/register:
     post:
-      tags: [Planned]
+      tags: [Auth]
       operationId: register
-      summary: '[PLANNED - Build 3] Create an account'
-      x-build3-access: public
+      summary: Create an account
+      description: |
+        New accounts are always role `user`, level 1 (roles are only changed in the database).
+        The email is stored in lowercase; the password only as a `password_hash()` (bcrypt) value.
+      x-access: public
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterInput'
+            example:
+              username: newviewer
+              email: viewer@example.com
+              password: long-enough-pw
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+            example: |
+              <request>
+                <username>newviewer</username>
+                <email>viewer@example.com</email>
+                <password>long-enough-pw</password>
+              </request>
       responses:
         '201':
-          description: Planned - account created (role user, level 1). The password hash is never returned.
+          description: Account created. The password hash is never returned.
+          headers:
+            Location:
+              description: Where the new user can see their account (after logging in)
+              schema:
+                type: string
+                example: /v1/auth/me
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '409':
-          description: Planned - username or email already taken
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
   /v1/auth/login:
     post:
-      tags: [Planned]
+      tags: [Auth]
       operationId: login
-      summary: '[PLANNED - Build 3] Log in and receive a bearer token'
-      x-build3-access: public
+      summary: Log in and receive a bearer token
+      description: |
+        The token is shown only once; the server keeps just its SHA-256 hash. Send it as
+        `Authorization: Bearer <token>`. The email is not case-sensitive.
+        After 5 failed logins for one email (or 20 from one IP address) within 15 minutes, every
+        login for it gets **429** until the oldest of those failures is 15 minutes old, even with
+        the right password. A successful login clears that email's failures.
+      x-access: public
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/LoginInput'
+            example:
+              email: rita@example.com
+              password: rita-demo-2026
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+            example: |
+              <request>
+                <email>rita@example.com</email>
+                <password>rita-demo-2026</password>
+              </request>
       responses:
         '200':
-          description: Planned - token valid for 24 hours
+          description: Logged in; the token is valid for 24 hours
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Planned - always "Invalid email or password" (never says which was wrong)
+          description: Wrong email or password. Always the same message, so nobody can find out which emails exist.
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+                example: Bearer
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  status: 401
+                  code: UNAUTHORIZED
+                  message: Invalid email or password
+                  requestId: b9c3e83f2f1ebacb
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '429':
-          description: Planned - 5 failed logins in 15 minutes; see the Retry-After header
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/TooManyRequests'
 
   /v1/auth/logout:
     post:
-      tags: [Planned]
+      tags: [Auth]
       operationId: logout
-      summary: '[PLANNED - Build 3] Revoke the current token'
-      x-build3-access: user
+      summary: Revoke the current token
+      description: The token stops working immediately. No request body is needed.
+      x-access: user
       security:
         - bearerAuth: []
       responses:
         '204':
-          description: Planned - token deleted
+          description: Token revoked (no body)
         '401':
           $ref: '#/components/responses/Unauthorized'
 
   /v1/auth/me:
     get:
-      tags: [Planned]
+      tags: [Auth]
       operationId: me
-      summary: '[PLANNED - Build 3] The logged-in user'
-      x-build3-access: user
+      summary: The logged-in user
+      x-access: user
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Planned - the account behind the token
+          description: The account behind the token
           content:
             application/json:
               schema:
@@ -1208,7 +1683,7 @@ components:
       type: http
       scheme: bearer
       description: |
-        PLANNED (Build 3). Opaque random token from POST /v1/auth/login, sent as
+        Opaque random token (64 hex characters) from POST /v1/auth/login, sent as
         `Authorization: Bearer <token>`. Stored hashed (SHA-256) on the server, expires after 24 h,
         revoked by POST /v1/auth/logout.
   parameters:
@@ -1346,7 +1821,7 @@ components:
 
   responses:
     Unauthorized:
-      description: PLANNED (Build 3) - no token, or the token is invalid or expired
+      description: Not logged in - no token, or the token is invalid or expired
       headers:
         WWW-Authenticate:
           schema:
@@ -1363,7 +1838,7 @@ components:
               message: Login required
               requestId: c470fd91978a4149
     Forbidden:
-      description: PLANNED (Build 3) - logged in, but not the owner or not a high enough role
+      description: Logged in, but not allowed - not the owner, or not a high enough role
       content:
         application/json:
           schema:
@@ -1372,10 +1847,40 @@ components:
             error:
               status: 403
               code: FORBIDDEN
-              message: You can only edit your own reviews
+              message: You can only change your own reviews
               requestId: c470fd91978a4149
+    Conflict:
+      description: Valid request, but it clashes with existing data (already taken / already exists)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              status: 409
+              code: CONFLICT
+              message: An account with this email already exists
+              requestId: 145cad8e9b046ad5
+    TooManyRequests:
+      description: Too many failed logins; wait the number of seconds in Retry-After
+      headers:
+        Retry-After:
+          description: Seconds until the next login may be tried
+          schema:
+            type: integer
+            example: 900
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              status: 429
+              code: RATE_LIMITED
+              message: Too many failed logins. Try again in 15 minutes.
+              requestId: 04d52e74be48a4fa
     NotAcceptable:
-      description: The Accept header allows neither application/json nor application/xml
+      description: The Accept header allows none of application/json, application/xml or application/yaml
       content:
         application/json:
           schema:
@@ -1384,7 +1889,7 @@ components:
             error:
               status: 406
               code: NOT_ACCEPTABLE
-              message: 'Not Acceptable. Supported formats: application/json, application/xml.'
+              message: 'Not Acceptable. Supported formats: application/json, application/xml, application/yaml.'
               requestId: c470fd91978a4149
     UnsupportedMediaType:
       description: The request body is not application/json
@@ -1441,57 +1946,70 @@ components:
   schemas:
     RegisterInput:
       type: object
-      description: PLANNED (Build 3)
+      xml:
+        name: request
       required: [username, email, password]
       properties:
         username:
           type: string
-          minLength: 3
-          maxLength: 50
+          pattern: '^[A-Za-z0-9_]{3,50}$'
+          description: 3 to 50 letters, digits or underscores
           example: newviewer
         email:
           type: string
           format: email
           maxLength: 255
+          description: Stored in lowercase
           example: viewer@example.com
         password:
           type: string
           format: password
-          minLength: 10
+          minLength: 8
+          maxLength: 72
           writeOnly: true
+          description: 8 to 72 characters (bcrypt ignores anything longer)
 
     LoginInput:
       type: object
-      description: PLANNED (Build 3)
+      xml:
+        name: request
       required: [email, password]
       properties:
         email:
           type: string
           format: email
+          description: Not case-sensitive
+          example: rita@example.com
         password:
           type: string
           format: password
           writeOnly: true
+          example: rita-demo-2026
 
     LoginResult:
       type: object
-      description: PLANNED (Build 3)
-      required: [token, expiresAt, user]
+      required: [token, tokenType, expiresAt, user]
       properties:
         token:
           type: string
-          description: 64 hex characters; only its hash is stored on the server
+          pattern: '^[a-f0-9]{64}$'
+          description: 64 hex characters; only its SHA-256 hash is stored on the server
           example: 3f9c0a6d1b7e4c2a8f5d9e1b6c3a7f0d2e8b4c6a1f9d3e7b5c0a2d8f6e4b1c9a
+        tokenType:
+          type: string
+          enum: [Bearer]
         expiresAt:
           type: string
           format: date-time
+          description: 24 hours after login, in UTC
+          example: '2026-11-17T20:54:00Z'
         user:
           $ref: '#/components/schemas/User'
 
     User:
       type: object
-      description: PLANNED (Build 3). Email is only returned to the account owner; the password hash never is.
-      required: [id, username, role, level]
+      description: The logged-in user's own account. The password hash is never returned.
+      required: [id, username, email, role, level]
       properties:
         id:
           type: integer
@@ -1502,6 +2020,7 @@ components:
         email:
           type: string
           format: email
+          example: pat@example.com
         role:
           type: string
           enum: [user, admin]
@@ -1509,7 +2028,7 @@ components:
           type: integer
           minimum: 1
           maximum: 3
-          description: Progression level; level 3 users act as curators (may add and edit movies)
+          description: Progression level; level 3 users are curators (may add and edit movies)
 
     Movie:
       type: object
@@ -1590,6 +2109,8 @@ components:
 
     MovieInput:
       type: object
+      xml:
+        name: request
       description: Body for POST /v1/movies and PUT /v1/movies/{id}. Unknown fields are ignored.
       required: [title, type]
       properties:
@@ -1654,12 +2175,11 @@ components:
 
     ReviewInput:
       type: object
-      required: [userId, rating, body]
+      xml:
+        name: request
+      description: The author is always the logged-in user; a `userId` in the body is ignored.
+      required: [rating, body]
       properties:
-        userId:
-          type: integer
-          minimum: 1
-          description: Author of the review (replaced by the logged-in user in Build 3)
         rating:
           type: integer
           minimum: 1
@@ -1671,6 +2191,8 @@ components:
 
     ReviewUpdate:
       type: object
+      xml:
+        name: request
       required: [rating, body]
       properties:
         rating:
@@ -1712,6 +2234,8 @@ components:
 
     WatchlistInput:
       type: object
+      xml:
+        name: request
       required: [movieId]
       properties:
         movieId:
@@ -1724,6 +2248,8 @@ components:
 
     WatchlistUpdate:
       type: object
+      xml:
+        name: request
       required: [status]
       properties:
         status:
@@ -1895,7 +2421,7 @@ components:
               example: 404
             code:
               type: string
-              description: UNAUTHORIZED, FORBIDDEN and RATE_LIMITED are planned for Build 3
+              description: Matches the HTTP status (401 UNAUTHORIZED, 403 FORBIDDEN, 409 CONFLICT, 429 RATE_LIMITED, ...)
               enum: [BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, CONFLICT, UNSUPPORTED_MEDIA_TYPE, VALIDATION_FAILED, RATE_LIMITED, INTERNAL_ERROR]
               example: NOT_FOUND
             message:

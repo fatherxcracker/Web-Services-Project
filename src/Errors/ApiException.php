@@ -10,6 +10,9 @@ use Throwable;
 // the ErrorHandler turns it into the standard JSON error response
 class ApiException extends RuntimeException
 {
+    // extra response headers, e.g. Retry-After on a 429
+    private array $headers = [];
+
     public function __construct(
         private int $status,
         string $message,
@@ -22,6 +25,11 @@ class ApiException extends RuntimeException
     public function getStatus(): int
     {
         return $this->status;
+    }
+
+    public function getHeaders(): array
+    {
+        return $this->headers;
     }
 
     // extra info, e.g. which fields failed validation
@@ -42,6 +50,12 @@ class ApiException extends RuntimeException
         return new self(401, $message);
     }
 
+    // 403: logged in, but not allowed to do this (wrong role, or someone else's resource)
+    public static function forbidden(string $message = 'You are not allowed to do this'): self
+    {
+        return new self(403, $message);
+    }
+
     // 404: the resource does not exist
     public static function notFound(string $message): self
     {
@@ -58,6 +72,14 @@ class ApiException extends RuntimeException
     public static function conflict(string $message): self
     {
         return new self(409, $message);
+    }
+
+    // 429: too many attempts; Retry-After tells the client how many seconds to wait
+    public static function tooManyRequests(string $message, int $retryAfterSeconds): self
+    {
+        $e = new self(429, $message);
+        $e->headers['Retry-After'] = (string) $retryAfterSeconds;
+        return $e;
     }
 
     // 415: client sent a body format we don't accept (Content-Type header)

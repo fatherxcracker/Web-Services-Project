@@ -3,7 +3,10 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Auth\Auth;
 use App\Errors\ApiException;
+use App\Logging\Logger;
+use App\Repositories\LoginAttemptRepository;
 use App\Repositories\TokenRepository;
 use App\Repositories\UserRepository;
 use PDOException;
@@ -15,12 +18,22 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 //   POST /v1/auth/login      email + password -> token          200 / 401
 //   POST /v1/auth/logout     the token stops working            204 / 401
 //   GET  /v1/auth/me         who does this token belong to?     200 / 401
+//
+// Log lines (logs/app.log) carry only user ids, never an email, password or token:
+//   AUTH register user=6 / AUTH login ok user=1 / AUTH login failed user=1 / AUTH login failed (unknown account) / AUTH logout user=1
 class AuthController
 {
     private const USERNAME_PATTERN = '/^[A-Za-z0-9_]{3,50}$/'; // users.username VARCHAR(50)
     private const MAX_EMAIL = 255;                              // users.email VARCHAR(255)
     private const MIN_PASSWORD = 8;
     private const MAX_PASSWORD = 72;                            // bcrypt ignores anything after 72 bytes
+
+    // rate limit (SECURITY_PLAN.md section 4): 5 failed logins for one email within 15 minutes -> 429.
+    // The IP limit is higher, so several people behind one address (a classroom, localhost during
+    // peer testing) aren't all locked out by one person's typos; it still stops one machine guessing many accounts.
+    private const WINDOW_SECONDS = 15 * 60;
+    private const MAX_FAILURES_PER_EMAIL = 5;
+    private const MAX_FAILURES_PER_IP = 20;
 
     // same answer for "no such email" and "wrong password", so nobody can find out which emails exist
     private const LOGIN_FAILED = 'Invalid email or password';
@@ -31,7 +44,9 @@ class AuthController
 
     public function __construct(
         private UserRepository $users,
-        private TokenRepository $tokens
+        private TokenRepository $tokens,
+        private LoginAttemptRepository $attempts,
+        private Logger $logger
     ) {
     }
 
@@ -79,6 +94,8 @@ class AuthController
             throw $e;
         }
 
+        $this->audit($request, "register user={$id}");
+
         return $this->json($response, $this->users->findById($id), 201)
             ->withHeader('Location', '/v1/auth/me');
     }
@@ -101,13 +118,35 @@ class AuthController
             throw ApiException::validation($errors);
         }
 
-        $user = $this->users->findByEmail(strtolower(trim($email)));
+        $email = strtolower(trim($email));
+        $ip = $request->getServerParams()['REMOTE_ADDR'] ?? 'unknown';
+
+        // too many recent failures -> 429, checked BEFORE the password, so guessing stops even
+        // when the next guess would be right
+        $wait = max(
+            $this->attempts->secondsBlocked('email', $email, self::MAX_FAILURES_PER_EMAIL, self::WINDOW_SECONDS),
+            $this->attempts->secondsBlocked('ip', $ip, self::MAX_FAILURES_PER_IP, self::WINDOW_SECONDS)
+        );
+        if ($wait > 0) {
+            $minutes = (int) ceil($wait / 60);
+            throw ApiException::tooManyRequests(
+                "Too many failed logins. Try again in $minutes minute" . ($minutes === 1 ? '' : 's') . '.',
+                $wait
+            );
+        }
+
+        $user = $this->users->findByEmail($email);
 
         // password_verify always runs, even for an unknown email, so both failures take the same time
         $hash = $user['password_hash'] ?? self::DUMMY_HASH;
         if (!password_verify($password, $hash) || $user === null) {
+            $this->attempts->record($email, $ip);   // counted for the rate limit (never the password)
+            $this->audit($request, 'login failed ' . ($user !== null ? 'user=' . $user['user_id'] : '(unknown account)'));
             throw ApiException::unauthorized(self::LOGIN_FAILED);
         }
+
+        $this->attempts->clearEmail($email);
+        $this->attempts->deleteOld();
 
         if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
             $this->users->updatePasswordHash((int) $user['user_id'], password_hash($password, PASSWORD_DEFAULT));
@@ -115,6 +154,7 @@ class AuthController
 
         $this->tokens->deleteExpired();
         [$token, $expiresAt] = $this->tokens->issue((int) $user['user_id']);
+        $this->audit($request, 'login ok user=' . $user['user_id']);
 
         // the only time the token is ever shown: the database keeps just its hash
         return $this->json($response, [
@@ -128,30 +168,22 @@ class AuthController
     // POST /v1/auth/logout   Authorization: Bearer <token>
     public function logout(Request $request, Response $response): Response
     {
-        $token = $this->requireToken($request);
-        $this->tokens->revoke($token);
+        $user = Auth::requireUser($request);
+        $this->tokens->revoke($request->getAttribute('token'));
+        $this->audit($request, 'logout user=' . $user['id']);
         return $response->withStatus(204);
     }
 
     // GET /v1/auth/me   Authorization: Bearer <token>
     public function me(Request $request, Response $response): Response
     {
-        $token = $this->requireToken($request);
-        return $this->json($response, $this->tokens->findUser($token));
+        return $this->json($response, Auth::requireUser($request));
     }
 
-    // the token from "Authorization: Bearer <token>", if it is valid and not expired; otherwise 401
-    // (the AuthMiddleware issue will move this check into middleware for every protected route)
-    private function requireToken(Request $request): string
+    // one "AUTH ..." line with the request ID (see the list at the top)
+    private function audit(Request $request, string $event): void
     {
-        $header = $request->getHeaderLine('Authorization');
-        if (!preg_match('/^Bearer\s+(\S+)$/i', $header, $m)) {
-            throw ApiException::unauthorized('Missing bearer token');
-        }
-        if ($this->tokens->findUser($m[1]) === null) {
-            throw ApiException::unauthorized('Invalid or expired token');
-        }
-        return $m[1];
+        $this->logger->info($request->getAttribute('requestId', '-'), 'AUTH ' . $event);
     }
 
     private function readJsonObject(Request $request): array

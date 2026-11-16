@@ -130,7 +130,9 @@ A test **passes** only when the status code, the response body **and** (for writ
 | ID | Test | Expected | Type |
 |---|---|---|---|
 | LOG-01 | Any request | one log line with the request ID; same ID in the `X-Request-Id` header | A |
-| LOG-02 | After a full test run, search `logs/app.log` for `Bearer`, `password`, `api_key` | no matches | M |
+| LOG-02 | After a full test run, `php tests/log_check.php`: searches `logs/app.log` for `Bearer`, `password`, `api_key`, tokens, demo passwords and the TMDB key | `RESULT: clean`; saved in `docs/evidence/log_check.txt` | A |
+| LOG-03 | Log in, log in with a wrong password, get a 401, a 403 and a 429 | one `AUTH ...` line each, with the user id only | A |
+| LOG-04 | Broken JSON, an unknown route, a bad sort | standard error body; no stack trace, file name or PHP warning | A |
 
 ### 4.7 Pages and consumers
 

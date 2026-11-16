@@ -1,0 +1,35 @@
+Environment: test copy of main (commit "Safe logging..."), PHP 8.3.6, MariaDB 10.11.14-MariaDB-0ubuntu0.24.04.1, Linux
+Before the check: consumer 41/41, Newman 75/75 assertions, contract check 50/50
+
+Safe-logging check, 2026-11-16T21:39:05+00:00
+
+1. Search logs/app.log (227 lines)
+   [skip] the database password: not set in config.local.php
+   [ok]   the word "Bearer": 0 lines
+   [ok]   the word "password": 0 lines
+   [ok]   the word "api_key": 0 lines
+   [ok]   a 64-character hex token: 0 lines
+   [ok]   demo password rita-demo-2026: 0 lines
+   [ok]   demo password pat-demo-2026: 0 lines
+   [ok]   demo password sam-demo-2026: 0 lines
+   [ok]   demo password admin-demo-2026: 0 lines
+   [ok]   the TMDB API key (value from config.local.php): 0 lines
+
+2. AUTH lines (user ids only)
+   login ok        8 e.g. [42273313a8291966] AUTH login ok user=2
+   login failed    5 e.g. [26e931d4220952b5] AUTH login failed user=3
+   logout          1 e.g. [fb92f5e568b33570] AUTH logout user=2
+   401             6 e.g. [66fe8d7223139be0] AUTH 401 (no token) POST /v1/movies
+   403             6 e.g. [3dbf6cac5e1349ef] AUTH 403 user=2 POST /v1/movies
+   429             1 e.g. [95055dd81f49d1b7] AUTH 429 (no token) POST /v1/auth/login
+
+3. Production settings
+   [ok]   display_errors = 0 (public/index.php)
+   [ok]   no arguments in stack traces (public/index.php)
+   [ok]   Slim error details off (addErrorMiddleware(false, ...))
+   [ok]   POST /v1/auth/login -> 400, standard error body, no PHP internals
+   [ok]   GET /v1/movies/abc -> 404, standard error body, no PHP internals
+   [ok]   GET /v1/nothing-here -> 404, standard error body, no PHP internals
+   [ok]   GET /v1/movies?sort=director -> 422, standard error body, no PHP internals
+
+RESULT: clean, nothing sensitive found
