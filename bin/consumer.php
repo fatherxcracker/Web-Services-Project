@@ -15,6 +15,9 @@ declare(strict_types=1);
 //      after checking that a guest gets 401 and a normal user gets 403
 //   4. error handling: 404, 422, 400, 406
 //   5. XML and YAML output carry the same data as JSON
+//   6. XML request bodies are read like JSON ones
+//   7. security: guest, bad token, wrong role, other user's data, owner, admin, duplicate
+//      register (409), login rate limit (429), a token after logout, and no changed data after a denial
 // Exit code 0 = every check passed, 1 = something failed, 2 = the API is not running
 // or can't reach its database.
 
@@ -129,6 +132,12 @@ function info(string $text): void
 function errorCode(array $res): string
 {
     return (string) ($res['json']['error']['code'] ?? '-');
+}
+
+// one security check: the status (and the error code, when given) must match
+function expectDenied(array $res, int $status, string $code, string $what): void
+{
+    check($res['status'] === $status && errorCode($res) === $code, "{$what} -> {$res['status']} " . errorCode($res));
 }
 
 // ---------------------------------------------------------------------------------------
@@ -337,6 +346,164 @@ try {
 
     $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/yaml', 'Accept' => 'application/json'] + $curator, "title: x\n");
     check($res['status'] === 415 && errorCode($res) === 'UNSUPPORTED_MEDIA_TYPE', "YAML body -> {$res['status']} (not supported)");
+
+    // -----------------------------------------------------------------------------------
+    // 7. security: who may do what (docs/SECURITY_PLAN.md). Every denial is followed by a read
+    //    that proves nothing changed. The API is the only way in, so "nothing changed" is checked
+    //    with GET requests (the SQL version of these checks is in docs/SECURITY_TESTS.md).
+    // -----------------------------------------------------------------------------------
+    section('7. Security: guest, bad token, wrong user, owner and admin');
+
+    $sam = login('sam@example.com', 'sam-demo-2026');       // level 2: another normal user
+    $patId = (int) (api('GET', '/v1/auth/me', null, $pat)['json']['id'] ?? 0);
+    $samId = (int) (api('GET', '/v1/auth/me', null, $sam)['json']['id'] ?? 0);
+    check($patId > 0 && $samId > 0 && $patId !== $samId, "pat is user #{$patId}, sam is user #{$samId}");
+
+    $moviesBefore = api('GET', '/v1/movies?limit=1')['json']['metadata']['totalItems'] ?? null;
+    $secMovie = ['title' => 'Security Test Movie', 'type' => 'movie', 'releaseYear' => 2024];
+    $res = api('POST', '/v1/movies', $secMovie, $curator);
+    $secId = $res['json']['id'] ?? null;
+    check($res['status'] === 201 && is_int($secId), "a test movie to attack: POST /v1/movies as a curator -> {$res['status']}");
+
+    if (is_int($secId)) {
+        try {
+            $review = ['rating' => 6, 'body' => 'Security test review'];
+            $item = ['movieId' => $secId, 'status' => 'planned'];
+
+            // --- a guest (no Authorization header): every protected route says 401 ---
+            echo "  -- guest --\n";
+            $guestCalls = [
+                ['POST',   '/v1/movies', $secMovie],
+                ['PUT',    "/v1/movies/{$secId}", $secMovie],
+                ['DELETE', "/v1/movies/{$secId}", null],
+                ['POST',   "/v1/movies/{$secId}/reviews", $review],
+                ['PUT',    '/v1/reviews/1', $review],
+                ['DELETE', '/v1/reviews/1', null],
+                ['GET',    '/v1/me/watchlist', null],
+                ['GET',    "/v1/users/{$patId}/watchlist", null],
+                ['POST',   "/v1/users/{$patId}/watchlist", $item],
+                ['PUT',    "/v1/users/{$patId}/watchlist/{$secId}", ['status' => 'watched']],
+                ['DELETE', "/v1/users/{$patId}/watchlist/{$secId}", null],
+                ['GET',    '/v1/auth/me', null],
+                ['POST',   '/v1/auth/logout', null],
+            ];
+            foreach ($guestCalls as [$method, $path, $body]) {
+                expectDenied(api($method, $path, $body), 401, 'UNAUTHORIZED', "guest {$method} {$path}");
+            }
+            $res = api('GET', '/v1/auth/me');
+            check(isset($res['headers']['www-authenticate']), 'a 401 carries a WWW-Authenticate header');
+
+            // --- bad tokens ---
+            echo "  -- bad token --\n";
+            $bad = ['Authorization' => 'Bearer not-a-real-token'];
+            expectDenied(api('GET', '/v1/auth/me', null, $bad), 401, 'UNAUTHORIZED', 'GET /v1/auth/me with an unknown token');
+            expectDenied(api('POST', '/v1/movies', $secMovie, $bad), 401, 'UNAUTHORIZED', 'POST /v1/movies with an unknown token');
+            expectDenied(api('GET', '/v1/auth/me', null, ['Authorization' => 'Basic cGF0OnBhdA==']), 401, 'UNAUTHORIZED', 'GET /v1/auth/me with a Basic header');
+            $res = api('GET', "/v1/movies/{$secId}", null, $bad);
+            check($res['status'] === 200, "a bad token on a PUBLIC route is just a guest -> {$res['status']}");
+
+            // --- right account, wrong role: 403 ---
+            echo "  -- wrong role --\n";
+            expectDenied(api('POST', '/v1/movies', $secMovie, $pat), 403, 'FORBIDDEN', 'normal user (level 1) POST /v1/movies');
+            expectDenied(api('POST', '/v1/movies', $secMovie, $sam), 403, 'FORBIDDEN', 'normal user (level 2) POST /v1/movies');
+            expectDenied(api('PUT', "/v1/movies/{$secId}", $secMovie + ['genre' => 'Hacked'], $pat), 403, 'FORBIDDEN', "normal user PUT /v1/movies/{$secId}");
+            expectDenied(api('DELETE', "/v1/movies/{$secId}", null, $pat), 403, 'FORBIDDEN', "normal user DELETE /v1/movies/{$secId}");
+            expectDenied(api('DELETE', "/v1/movies/{$secId}", null, $curator), 403, 'FORBIDDEN', "curator DELETE /v1/movies/{$secId} (admins only)");
+            $got = api('GET', "/v1/movies/{$secId}");
+            check($got['status'] === 200 && ($got['json']['genre'] ?? null) === null && ($got['json']['title'] ?? '') === $secMovie['title'],
+                'after the denied writes the movie still exists and is unchanged');
+
+            // --- a review belongs to its author ---
+            echo "  -- reviews: owner, other user, admin --\n";
+            $res = api('POST', "/v1/movies/{$secId}/reviews", $review + ['userId' => $samId], $pat);   // userId in the body must be ignored
+            $revId = $res['json']['id'] ?? null;
+            check($res['status'] === 201 && is_int($revId), "pat POST review -> {$res['status']}");
+            check(($res['json']['userId'] ?? null) === $patId, "the author comes from the token (user #{$patId}), not from the userId in the body (#{$samId})");
+
+            if (is_int($revId)) {
+                $edit = ['rating' => 3, 'body' => 'Hijacked'];
+                expectDenied(api('PUT', "/v1/reviews/{$revId}", $edit, $sam), 403, 'FORBIDDEN', "other user PUT /v1/reviews/{$revId}");
+                expectDenied(api('PUT', "/v1/reviews/{$revId}", $edit, $curator), 403, 'FORBIDDEN', "curator (not the author) PUT /v1/reviews/{$revId}");
+                expectDenied(api('PUT', "/v1/reviews/{$revId}", $edit, $admin), 403, 'FORBIDDEN', "admin PUT /v1/reviews/{$revId} (admins moderate, they don't edit)");
+                expectDenied(api('DELETE', "/v1/reviews/{$revId}", null, $sam), 403, 'FORBIDDEN', "other user DELETE /v1/reviews/{$revId}");
+                expectDenied(api('PUT', "/v1/reviews/{$revId}", $edit), 401, 'UNAUTHORIZED', "guest PUT /v1/reviews/{$revId}");
+
+                $got = api('GET', "/v1/reviews/{$revId}");
+                check($got['status'] === 200 && ($got['json']['body'] ?? '') === $review['body'] && ($got['json']['rating'] ?? 0) === 6,
+                    'after the denied PUT/DELETE the review is unchanged');
+                $count = api('GET', "/v1/movies/{$secId}/reviews")['json']['metadata']['totalItems'] ?? null;
+                check($count === 1, "the movie still has exactly 1 review ({$count})");
+
+                $res = api('PUT', "/v1/reviews/{$revId}", ['rating' => 9, 'body' => 'Edited by the author'], $pat);
+                check($res['status'] === 200 && ($res['json']['rating'] ?? null) === 9, "owner PUT /v1/reviews/{$revId} -> {$res['status']}");
+            }
+
+            // --- a watchlist is private ---
+            echo "  -- watchlist: owner, other user, admin --\n";
+            expectDenied(api('GET', "/v1/users/{$samId}/watchlist", null, $pat), 403, 'FORBIDDEN', "pat GET sam's watchlist");
+            expectDenied(api('POST', "/v1/users/{$samId}/watchlist", $item, $pat), 403, 'FORBIDDEN', "pat POST to sam's watchlist");
+            expectDenied(api('PUT', "/v1/users/{$samId}/watchlist/{$secId}", ['status' => 'watched'], $pat), 403, 'FORBIDDEN', "pat PUT in sam's watchlist");
+            expectDenied(api('DELETE', "/v1/users/{$samId}/watchlist/{$secId}", null, $pat), 403, 'FORBIDDEN', "pat DELETE in sam's watchlist");
+            $mine = api('GET', '/v1/me/watchlist?limit=50', null, $sam)['json']['data'] ?? [];
+            check(!in_array($secId, array_column($mine, 'movieId'), true), "sam's watchlist has no new entry after pat's denied POST");
+
+            $res = api('POST', '/v1/me/watchlist', $item, $pat);
+            check($res['status'] === 201, "owner POST /v1/me/watchlist -> {$res['status']}");
+            $res = api('PUT', "/v1/users/{$patId}/watchlist/{$secId}", ['status' => 'watching'], $pat);
+            check($res['status'] === 200 && ($res['json']['status'] ?? '') === 'watching', "owner PUT /v1/users/{$patId}/watchlist/{$secId} -> {$res['status']}");
+            $res = api('GET', "/v1/users/{$patId}/watchlist?limit=50", null, $admin);
+            check($res['status'] === 200 && in_array($secId, array_column($res['json']['data'] ?? [], 'movieId'), true), "admin may READ pat's watchlist -> {$res['status']}");
+            expectDenied(api('PUT', "/v1/users/{$patId}/watchlist/{$secId}", ['status' => 'watched'], $admin), 403, 'FORBIDDEN', "admin may not PUT in pat's watchlist");
+            expectDenied(api('DELETE', "/v1/users/{$patId}/watchlist/{$secId}", null, $admin), 403, 'FORBIDDEN', "admin may not DELETE in pat's watchlist");
+            $res = api('GET', "/v1/users/{$patId}/watchlist/{$secId}", null, $pat);
+            check($res['status'] === 200 && ($res['json']['status'] ?? '') === 'watching', 'after the denied admin writes the entry is still "watching"');
+            $res = api('DELETE', "/v1/me/watchlist/{$secId}", null, $pat);
+            check($res['status'] === 204, "owner DELETE /v1/me/watchlist/{$secId} -> {$res['status']}");
+
+            // --- admin moderation: an admin may delete anyone's review ---
+            if (is_int($revId)) {
+                $res = api('DELETE', "/v1/reviews/{$revId}", null, $admin);
+                check($res['status'] === 204, "admin DELETE pat's review -> {$res['status']}");
+                $res = api('GET', "/v1/reviews/{$revId}");
+                check($res['status'] === 404, "the deleted review is gone -> {$res['status']}");
+            }
+
+            // --- accounts ---
+            echo "  -- register, logout, rate limit --\n";
+            $res = api('POST', '/v1/auth/register', ['username' => 'new_secure_user', 'email' => 'rita@example.com', 'password' => 'long-enough-1']);
+            expectDenied($res, 409, 'CONFLICT', 'register with an email that exists');
+            $res = api('POST', '/v1/auth/register', ['username' => 'reelrita', 'email' => 'brand-new@example.com', 'password' => 'long-enough-1']);
+            expectDenied($res, 409, 'CONFLICT', 'register with a username that exists');
+            $res = api('POST', '/v1/auth/register', ['username' => 'x', 'email' => 'nope', 'password' => 'short']);
+            check($res['status'] === 422 && errorCode($res) === 'VALIDATION_FAILED', "register with invalid fields -> {$res['status']} " . errorCode($res));
+
+            $old = login('sam@example.com', 'sam-demo-2026');
+            check(api('GET', '/v1/auth/me', null, $old)['status'] === 200, 'a fresh token works on /v1/auth/me');
+            $res = api('POST', '/v1/auth/logout', null, $old);
+            check($res['status'] === 204, "POST /v1/auth/logout -> {$res['status']}");
+            expectDenied(api('GET', '/v1/auth/me', null, $old), 401, 'UNAUTHORIZED', 'the same token after logout');
+            expectDenied(api('POST', '/v1/auth/logout', null, $old), 401, 'UNAUTHORIZED', 'logout again with the dead token');
+            check(api('GET', '/v1/auth/me', null, $sam)['status'] === 200, "sam's other token is not affected by that logout");
+
+            // an address nobody owns: the limit is counted per email, so no demo account gets locked
+            $ghost = 'ghost-' . bin2hex(random_bytes(4)) . '@example.com';
+            $codes = [];
+            for ($i = 0; $i < 5; $i++) {
+                $codes[] = api('POST', '/v1/auth/login', ['email' => $ghost, 'password' => 'wrong-password'])['status'];
+            }
+            check($codes === [401, 401, 401, 401, 401], 'five wrong logins -> ' . implode(' ', $codes));
+            $res = api('POST', '/v1/auth/login', ['email' => $ghost, 'password' => 'wrong-password']);
+            expectDenied($res, 429, 'RATE_LIMITED', 'the sixth login attempt');
+            check(ctype_digit($res['headers']['retry-after'] ?? '') && (int) $res['headers']['retry-after'] > 0,
+                'the 429 has a Retry-After header: ' . ($res['headers']['retry-after'] ?? 'missing') . ' seconds');
+        } finally {
+            // always remove the test movie (its reviews and watchlist entries go with it)
+            $res = api('DELETE', "/v1/movies/{$secId}", null, $admin);
+            check($res['status'] === 204, "cleanup: admin DELETE /v1/movies/{$secId} -> {$res['status']}");
+        }
+        $moviesAfter = api('GET', '/v1/movies?limit=1')['json']['metadata']['totalItems'] ?? null;
+        check($moviesBefore !== null && $moviesAfter === $moviesBefore, "the movie count is back to {$moviesBefore} ({$moviesAfter})");
+    }
 } catch (Throwable $e) {
     $failed++;
     echo "\n  [FAIL] stopped early: {$e->getMessage()}\n";
