@@ -42,6 +42,12 @@ class ApiException extends RuntimeException
         return new self(401, $message);
     }
 
+    // 403: logged in, but not allowed to do this (wrong role, or someone else's resource)
+    public static function forbidden(string $message = 'You are not allowed to do this'): self
+    {
+        return new self(403, $message);
+    }
+
     // 404: the resource does not exist
     public static function notFound(string $message): self
     {

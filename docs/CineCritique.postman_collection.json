@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "CineCritique API (Build 2)",
-    "description": "Regression checks for the Build 2 API. Start the API (composer start), then run the whole collection in order with the Collection Runner. Requests create a test movie, review and watchlist item, and the last folder deletes them again.",
+    "description": "Regression checks for the Build 2 API. Start the API (composer start), then run the whole collection in order with the Collection Runner. Requests create a test movie, review and watchlist item, and the last folder deletes them again.\n\nBuild 3: a collection-level pre-request script logs in as the right demo account and adds the bearer token to every request that changes data. Reseed the database (schema.sql + seed.sql) before running.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -15,6 +15,22 @@
     },
     {
       "key": "reviewId",
+      "value": ""
+    },
+    {
+      "key": "token_rita",
+      "value": ""
+    },
+    {
+      "key": "token_pat",
+      "value": ""
+    },
+    {
+      "key": "token_sam",
+      "value": ""
+    },
+    {
+      "key": "token_admin",
       "value": ""
     }
   ],
@@ -612,7 +628,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"userId\":1,\"rating\":8,\"body\":\"Postman test review\"}"
+              "raw": "{\"rating\":8,\"body\":\"Postman test review\"}"
             }
           },
           "event": [
@@ -654,7 +670,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"userId\":1,\"rating\":8,\"body\":\"Postman test review\"}"
+              "raw": "{\"rating\":8,\"body\":\"Postman test review\"}"
             }
           },
           "event": [
@@ -695,7 +711,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"userId\":999,\"rating\":15,\"body\":\"\"}"
+              "raw": "{\"rating\":15,\"body\":\"\"}"
             }
           },
           "event": [
@@ -1603,6 +1619,61 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Build 3: routes that change data need a login (docs/SECURITY_PLAN.md).",
+          "// This runs before every request: it logs in as the right demo account (once, then reuses the",
+          "// token) and adds \"Authorization: Bearer <token>\". Public GETs are sent as a guest, unchanged.",
+          "// A request that already has its own Authorization header is left alone (for security tests).",
+          "const accounts = {",
+          "    rita:  ['rita@example.com',  'rita-demo-2026'],    // user 1, level 3 = curator",
+          "    pat:   ['pat@example.com',   'pat-demo-2026'],     // user 2",
+          "    sam:   ['sam@example.com',   'sam-demo-2026'],     // user 3",
+          "    admin: ['admin@example.com', 'admin-demo-2026'],   // user 4, admin",
+          "};",
+          "const byUserId = { 1: 'rita', 2: 'pat', 3: 'sam', 4: 'admin' };",
+          "",
+          "const method = pm.request.method;",
+          "const path = pm.variables.replaceIn(pm.request.url.getPath());",
+          "let who = null, m;",
+          "",
+          "if (pm.request.headers.has('Authorization') || method === 'OPTIONS') {",
+          "    who = null;",
+          "} else if ((m = path.match(/^\\/v1\\/users\\/(\\d+)\\/watchlist/))) {",
+          "    who = byUserId[m[1]] || 'admin';                              // a watchlist is private: its owner (admin for unknown users)",
+          "} else if (method !== 'GET' && /^\\/v1\\/movies(\\/\\d+)?$/.test(path)) {",
+          "    who = method === 'DELETE' ? 'admin' : 'rita';                 // delete = admin, add/edit = curator",
+          "} else if (method !== 'GET' && /^\\/v1\\/(movies\\/\\d+\\/reviews|reviews\\/\\d+)$/.test(path)) {",
+          "    who = 'rita';                                                 // reviews: the author is the token",
+          "}",
+          "",
+          "if (who) {",
+          "    const saved = pm.collectionVariables.get('token_' + who);",
+          "    const useToken = (t) => pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + t });",
+          "    if (saved) {",
+          "        useToken(saved);",
+          "    } else {",
+          "        pm.sendRequest({",
+          "            url: pm.variables.replaceIn('{{baseUrl}}/v1/auth/login'),",
+          "            method: 'POST',",
+          "            header: { 'Content-Type': 'application/json', 'Accept': 'application/json' },",
+          "            body: { mode: 'raw', raw: JSON.stringify({ email: accounts[who][0], password: accounts[who][1] }) },",
+          "        }, (err, res) => {",
+          "            if (err || res.code !== 200) { console.log('Login as ' + who + ' failed', err || res.code); return; }",
+          "            const t = res.json().token;",
+          "            pm.collectionVariables.set('token_' + who, t);",
+          "            useToken(t);",
+          "        });",
+          "    }",
+          "}"
+        ]
+      }
     }
   ]
 }
