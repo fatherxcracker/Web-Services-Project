@@ -43,8 +43,12 @@ info:
       `<item>`, null values as `<field nil="true"/>`. YAML: block style, every string double-quoted
       (so text like "yes" or "12:30" stays text), `null`, `[]` for an empty list.
     - Every response has `Vary: Accept` and `X-Request-Id` headers.
-    - Input: `POST`/`PUT`/`PATCH` bodies must be `application/json`, otherwise **415**.
-      XML request bodies are planned for Build 3.
+    - Input: `POST`/`PUT`/`PATCH` bodies may be `application/json` or `application/xml`
+      (`text/xml` also works); anything else, YAML included, gives **415**. An XML body is flat:
+      `<request><title>Heat</title><releaseYear>1995</releaseYear></request>`, null as
+      `<field nil="true"/>`. Only number fields (`releaseYear`, `runtimeMinutes`, `rating`, `movieId`)
+      become numbers; everything else stays text. Broken XML, a DOCTYPE/entities, nested or repeated
+      fields, or more than 64 KB give **400**.
 
     **CORS (all /v1 routes)** - browser clients on another origin (the `client/` dashboard on
     http://localhost:5500) are allowed; the list is `CORS_ALLOWED_ORIGINS` in config.local.php.
@@ -224,6 +228,18 @@ paths:
               runtimeMinutes: 170
               genre: Crime
               synopsis: A detective chases a crew of professional thieves across Los Angeles.
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/MovieInput'
+            example: |
+              <request>
+                <title>Heat</title>
+                <type>movie</type>
+                <releaseYear>1995</releaseYear>
+                <runtimeMinutes>170</runtimeMinutes>
+                <genre>Crime</genre>
+                <synopsis>A detective chases a crew of professional thieves across Los Angeles.</synopsis>
+              </request>
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -369,6 +385,18 @@ paths:
               runtimeMinutes: 170
               genre: Crime
               synopsis: A detective chases a crew of professional thieves across Los Angeles.
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/MovieInput'
+            example: |
+              <request>
+                <title>Heat</title>
+                <type>movie</type>
+                <releaseYear>1995</releaseYear>
+                <runtimeMinutes>170</runtimeMinutes>
+                <genre>Crime</genre>
+                <synopsis>A detective chases a crew of professional thieves across Los Angeles.</synopsis>
+              </request>
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -688,6 +716,14 @@ paths:
             example:
               rating: 8
               body: Great pacing and a fantastic cast.
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+            example: |
+              <request>
+                <rating>8</rating>
+                <body>Great pacing and a fantastic cast.</body>
+              </request>
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -842,6 +878,14 @@ paths:
             example:
               rating: 9
               body: Even better on a second watch.
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/ReviewUpdate'
+            example: |
+              <request>
+                <rating>9</rating>
+                <body>Even better on a second watch.</body>
+              </request>
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1030,6 +1074,14 @@ paths:
             example:
               movieId: 3
               status: planned
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/WatchlistInput'
+            example: |
+              <request>
+                <movieId>3</movieId>
+                <status>planned</status>
+              </request>
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1140,6 +1192,13 @@ paths:
               $ref: '#/components/schemas/WatchlistUpdate'
             example:
               status: watched
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/WatchlistUpdate'
+            example: |
+              <request>
+                <status>watched</status>
+              </request>
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1290,6 +1349,14 @@ paths:
             example:
               movieId: 3
               status: planned
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/WatchlistInput'
+            example: |
+              <request>
+                <movieId>3</movieId>
+                <status>planned</status>
+              </request>
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1394,6 +1461,13 @@ paths:
               $ref: '#/components/schemas/WatchlistUpdate'
             example:
               status: watched
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/WatchlistUpdate'
+            example: |
+              <request>
+                <status>watched</status>
+              </request>
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1477,6 +1551,15 @@ paths:
               username: newviewer
               email: viewer@example.com
               password: long-enough-pw
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+            example: |
+              <request>
+                <username>newviewer</username>
+                <email>viewer@example.com</email>
+                <password>long-enough-pw</password>
+              </request>
       responses:
         '201':
           description: Account created. The password hash is never returned.
@@ -1520,6 +1603,14 @@ paths:
             example:
               email: rita@example.com
               password: rita-demo-2026
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+            example: |
+              <request>
+                <email>rita@example.com</email>
+                <password>rita-demo-2026</password>
+              </request>
       responses:
         '200':
           description: Logged in; the token is valid for 24 hours
@@ -1855,6 +1946,8 @@ components:
   schemas:
     RegisterInput:
       type: object
+      xml:
+        name: request
       required: [username, email, password]
       properties:
         username:
@@ -1878,6 +1971,8 @@ components:
 
     LoginInput:
       type: object
+      xml:
+        name: request
       required: [email, password]
       properties:
         email:
@@ -2014,6 +2109,8 @@ components:
 
     MovieInput:
       type: object
+      xml:
+        name: request
       description: Body for POST /v1/movies and PUT /v1/movies/{id}. Unknown fields are ignored.
       required: [title, type]
       properties:
@@ -2078,6 +2175,8 @@ components:
 
     ReviewInput:
       type: object
+      xml:
+        name: request
       description: The author is always the logged-in user; a `userId` in the body is ignored.
       required: [rating, body]
       properties:
@@ -2092,6 +2191,8 @@ components:
 
     ReviewUpdate:
       type: object
+      xml:
+        name: request
       required: [rating, body]
       properties:
         rating:
@@ -2133,6 +2234,8 @@ components:
 
     WatchlistInput:
       type: object
+      xml:
+        name: request
       required: [movieId]
       properties:
         movieId:
@@ -2145,6 +2248,8 @@ components:
 
     WatchlistUpdate:
       type: object
+      xml:
+        name: request
       required: [status]
       properties:
         status:

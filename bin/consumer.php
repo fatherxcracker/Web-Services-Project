@@ -304,6 +304,39 @@ try {
 
     $res = api('GET', '/v1/movies/999999', null, ['Accept' => 'application/yaml']);
     check($res['status'] === 404 && str_contains($res['body'], 'code: "NOT_FOUND"'), "errors in YAML too -> {$res['status']}");
+
+    // -----------------------------------------------------------------------------------
+    // 6. XML request bodies are read exactly like JSON ones
+    // -----------------------------------------------------------------------------------
+    section('6. XML input');
+
+    $xmlBody = '<request><title>1984</title><type>movie</type><releaseYear>1984</releaseYear>'
+        . '<genre>Drama &amp; Sci-Fi</genre><posterUrl nil="true"/></request>';
+    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/xml', 'Accept' => 'application/json'] + $curator, $xmlBody);
+    $xmlId = $res['json']['id'] ?? null;
+    check($res['status'] === 201 && is_int($xmlId), "POST /v1/movies with an XML body -> {$res['status']}");
+
+    if (is_int($xmlId)) {
+        try {
+            $got = api('GET', "/v1/movies/{$xmlId}")['json'] ?? [];
+            // the title "1984" must stay text, the year must become a number
+            check(($got['title'] ?? null) === '1984' && ($got['releaseYear'] ?? null) === 1984
+                && ($got['genre'] ?? null) === 'Drama & Sci-Fi' && array_key_exists('posterUrl', $got) && $got['posterUrl'] === null,
+                'saved the same as JSON: title "1984" (text), releaseYear 1984 (number), posterUrl null');
+        } finally {
+            api('DELETE', "/v1/movies/{$xmlId}", null, $admin);
+        }
+    }
+
+    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/xml', 'Accept' => 'application/json'] + $curator, '<request><title>x</title');
+    check($res['status'] === 400 && errorCode($res) === 'BAD_REQUEST', "broken XML -> {$res['status']} " . errorCode($res));
+
+    $xxe = '<!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]><request><title>&x;</title><type>movie</type></request>';
+    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/xml', 'Accept' => 'application/json'] + $curator, $xxe);
+    check($res['status'] === 400, "XML with a DOCTYPE/entity (XXE) -> {$res['status']}");
+
+    $res = request('POST', $base . '/v1/movies', ['Content-Type' => 'application/yaml', 'Accept' => 'application/json'] + $curator, "title: x\n");
+    check($res['status'] === 415 && errorCode($res) === 'UNSUPPORTED_MEDIA_TYPE', "YAML body -> {$res['status']} (not supported)");
 } catch (Throwable $e) {
     $failed++;
     echo "\n  [FAIL] stopped early: {$e->getMessage()}\n";

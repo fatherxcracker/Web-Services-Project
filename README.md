@@ -79,7 +79,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── External/            # TMDB client and importer
 │   ├── Middleware/          # request ID, logging, CORS, content negotiation
 │   ├── Errors/              # ApiException + global error handler
-│   ├── Http/                # Accept parsing, XML and YAML encoders
+│   ├── Http/                # Accept parsing, XML/YAML encoders, XML decoder (input)
 │   └── Logging/             # logs/app.log writer
 ├── client/                  # separate JS client (other origin, uses CORS)
 │   ├── index.html           # dashboard: movies (James), reviews (Deven)
@@ -302,6 +302,7 @@ The **Request log** at the bottom lists every call with its status and `X-Reques
 3. **CRUD:** creates a test movie, reads it, updates it, deletes it and checks it's gone, so nothing is left behind
 4. **Errors:** 404, 422 with field details, 400 for broken JSON, 406, and the `requestId` matching `X-Request-Id`
 5. **XML and YAML:** the same movie in XML and in YAML has the same data as in JSON, and errors come back in YAML too
+6. **XML input:** creates a movie with an XML body and checks it was saved exactly like JSON (title `1984` stays text); broken XML and XXE give 400, a YAML body gives 415
 
 With `composer start` running, open a second terminal in the project folder:
 

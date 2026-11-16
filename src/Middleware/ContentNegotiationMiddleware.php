@@ -5,6 +5,7 @@ namespace App\Middleware;
 
 use App\Errors\ApiException;
 use App\Http\Negotiator;
+use App\Http\XmlDecoder;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -15,8 +16,9 @@ use Psr\Http\Server\RequestHandlerInterface as Handler;
 //   Accept: application/json (default) -> JSON
 //   Accept: application/xml or text/xml -> the same data as XML
 //   406 -> the Accept header allows neither JSON nor XML
-//   415 -> a POST/PUT/PATCH body is not application/json (XML input is planned for Build 3)
-// Controllers always build JSON; when the client asked for XML this middleware converts the response.
+//   415 -> a POST/PUT/PATCH body is neither application/json nor application/xml (YAML input is not supported)
+// XML request bodies are converted to JSON here (see XmlDecoder), so the controllers only ever read JSON.
+// Controllers always build JSON responses; when the client asked for XML this middleware converts the response.
 // It throws ApiException, so the global ErrorHandler builds the standard error (in JSON or XML).
 // It must sit INSIDE the error middleware.
 class ContentNegotiationMiddleware implements MiddlewareInterface
@@ -39,11 +41,18 @@ class ContentNegotiationMiddleware implements MiddlewareInterface
 
         // 2. Content-Type: only checked when a body is actually sent
         //    (POST /v1/auth/logout has no body, so it needs no Content-Type)
-        $hasBody = trim((string) $request->getBody()) !== '';
-        if ($hasBody && in_array($request->getMethod(), ['POST', 'PUT', 'PATCH'], true)) {
-            $contentType = $request->getHeaderLine('Content-Type');
-            if (!str_contains($contentType, 'application/json')) {
-                throw ApiException::unsupportedMediaType('Unsupported Media Type. Please send application/json.');
+        //    JSON goes straight through; XML is turned into the same JSON first, so controllers never see XML
+        $body = (string) $request->getBody();
+        if (trim($body) !== '' && in_array($request->getMethod(), ['POST', 'PUT', 'PATCH'], true)) {
+            $contentType = strtolower($request->getHeaderLine('Content-Type'));
+
+            if (str_contains($contentType, 'application/xml') || str_contains($contentType, 'text/xml')) {
+                $json = json_encode((object) XmlDecoder::decode($body), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                $request = $request
+                    ->withBody($this->streams->createStream($json))
+                    ->withHeader('Content-Type', 'application/json');
+            } elseif (!str_contains($contentType, 'application/json')) {
+                throw ApiException::unsupportedMediaType('Unsupported Media Type. Please send application/json or application/xml.');
             }
         }
 
