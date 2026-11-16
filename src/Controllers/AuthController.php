@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Auth\Auth;
 use App\Errors\ApiException;
 use App\Repositories\TokenRepository;
 use App\Repositories\UserRepository;
@@ -128,30 +129,15 @@ class AuthController
     // POST /v1/auth/logout   Authorization: Bearer <token>
     public function logout(Request $request, Response $response): Response
     {
-        $token = $this->requireToken($request);
-        $this->tokens->revoke($token);
+        Auth::requireUser($request);
+        $this->tokens->revoke($request->getAttribute('token'));
         return $response->withStatus(204);
     }
 
     // GET /v1/auth/me   Authorization: Bearer <token>
     public function me(Request $request, Response $response): Response
     {
-        $token = $this->requireToken($request);
-        return $this->json($response, $this->tokens->findUser($token));
-    }
-
-    // the token from "Authorization: Bearer <token>", if it is valid and not expired; otherwise 401
-    // (the AuthMiddleware issue will move this check into middleware for every protected route)
-    private function requireToken(Request $request): string
-    {
-        $header = $request->getHeaderLine('Authorization');
-        if (!preg_match('/^Bearer\s+(\S+)$/i', $header, $m)) {
-            throw ApiException::unauthorized('Missing bearer token');
-        }
-        if ($this->tokens->findUser($m[1]) === null) {
-            throw ApiException::unauthorized('Invalid or expired token');
-        }
-        return $m[1];
+        return $this->json($response, Auth::requireUser($request));
     }
 
     private function readJsonObject(Request $request): array

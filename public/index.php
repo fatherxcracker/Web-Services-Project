@@ -9,6 +9,7 @@ use App\Controllers\WatchlistController;
 use App\Errors\ErrorHandler;
 use App\External\TmdbClient;
 use App\Logging\Logger;
+use App\Middleware\AuthMiddleware;
 use App\Middleware\ContentNegotiationMiddleware;
 use App\Middleware\CorsMiddleware;
 use App\Middleware\RequestIdMiddleware;
@@ -64,7 +65,7 @@ $app = AppFactory::create();
 $logger = new Logger();   // writes to logs/app.log
 
 // middleware runs from the LAST added (outermost) to the FIRST added (innermost):
-//   RequestId -> RequestLogging -> CORS -> Error handler -> ContentNegotiation -> Routing -> controller
+//   RequestId -> RequestLogging -> CORS -> Error handler -> Auth -> ContentNegotiation -> Routing -> controller
 // so every request gets an ID first, the logger sees the final status even for errors,
 // and CORS headers are added to every answer, including errors
 $app->addRoutingMiddleware();
@@ -72,6 +73,10 @@ $app->addRoutingMiddleware();
 // Content negotiation (JSON/XML output, 406 / 415). Added BEFORE the error middleware so the
 // error middleware stays outside it and catches everything.
 $app->add(new ContentNegotiationMiddleware(new StreamFactory()));
+
+// Auth: who is calling? Sets the 'user' request attribute from "Authorization: Bearer <token>",
+// or null for a guest. It never blocks a request; protected routes check it (src/Auth/Auth.php).
+$app->add(new AuthMiddleware(new TokenRepository(db_connect(...))));
 
 // global exception handler: every error becomes the same JSON shape (see src/Errors/ErrorHandler.php)
 $errorMiddleware = $app->addErrorMiddleware(false, false, false);
@@ -101,34 +106,44 @@ $details = new MovieDetailsController(
 $app->get('/', fn (Request $req, Response $res) =>
     $res->withHeader('Location', '/movies.html')->withStatus(302));
 
+// Access per route (SECURITY_PLAN.md section 3): Public, User, Owner, Curator, Admin.
+// Without access: 401 when not logged in, 403 when logged in but not allowed.
+
 // accounts and login (Build 3, SECURITY_PLAN.md section 4)
-$app->post('/v1/auth/register', [$auth, 'register']);
-$app->post('/v1/auth/login', [$auth, 'login']);
-$app->post('/v1/auth/logout', [$auth, 'logout']);
-$app->get('/v1/auth/me', [$auth, 'me']);
+$app->post('/v1/auth/register', [$auth, 'register']);    // Public
+$app->post('/v1/auth/login', [$auth, 'login']);          // Public
+$app->post('/v1/auth/logout', [$auth, 'logout']);        // User
+$app->get('/v1/auth/me', [$auth, 'me']);                 // User
 
 // get list, and movies
-$app->get('/v1/movies', [$controller, 'list']);
-$app->get('/v1/movies/{id:[0-9]+}', [$controller, 'show']);
-$app->post('/v1/movies', [$controller, 'create']);
-$app->put('/v1/movies/{id:[0-9]+}', [$controller, 'update']);
-$app->delete('/v1/movies/{id:[0-9]+}', [$controller, 'delete']);
+$app->get('/v1/movies', [$controller, 'list']);                       // Public
+$app->get('/v1/movies/{id:[0-9]+}', [$controller, 'show']);           // Public
+$app->post('/v1/movies', [$controller, 'create']);                    // Curator
+$app->put('/v1/movies/{id:[0-9]+}', [$controller, 'update']);         // Curator
+$app->delete('/v1/movies/{id:[0-9]+}', [$controller, 'delete']);      // Admin
 
 // composite: our movie + latest reviews + live TMDB data in one response
-$app->get('/v1/movies/{id:[0-9]+}/details', [$details, 'show']);
+$app->get('/v1/movies/{id:[0-9]+}/details', [$details, 'show']);      // Public
 
 // reviews (Lab 6 Part 4)
-$app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);
-$app->post('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'create']);
-$app->get('/v1/reviews/{id:[0-9]+}', [$reviews, 'show']);
-$app->put('/v1/reviews/{id:[0-9]+}', [$reviews, 'update']);
-$app->delete('/v1/reviews/{id:[0-9]+}', [$reviews, 'delete']);
+$app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);      // Public
+$app->post('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'create']);   // User (author = token)
+$app->get('/v1/reviews/{id:[0-9]+}', [$reviews, 'show']);             // Public
+$app->put('/v1/reviews/{id:[0-9]+}', [$reviews, 'update']);           // Owner
+$app->delete('/v1/reviews/{id:[0-9]+}', [$reviews, 'delete']);        // Owner or Admin
 
 // watchlist (Lab 6 Part 4)
-$app->get('/v1/users/{userId:[0-9]+}/watchlist', [$watchlist, 'list']);
-$app->post('/v1/users/{userId:[0-9]+}/watchlist', [$watchlist, 'add']);
-$app->get('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'show']);
-$app->put('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'update']);
-$app->delete('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'remove']);
+$app->get('/v1/users/{userId:[0-9]+}/watchlist', [$watchlist, 'list']);                          // Owner or Admin
+$app->post('/v1/users/{userId:[0-9]+}/watchlist', [$watchlist, 'add']);                          // Owner
+$app->get('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'show']);         // Owner or Admin
+$app->put('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'update']);       // Owner
+$app->delete('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'remove']);    // Owner
+
+// the same watchlist routes for the logged-in user, so pages don't need to know their own id
+$app->get('/v1/me/watchlist', [$watchlist, 'list']);                                             // User
+$app->post('/v1/me/watchlist', [$watchlist, 'add']);                                             // User
+$app->get('/v1/me/watchlist/{movieId:[0-9]+}', [$watchlist, 'show']);                           // User
+$app->put('/v1/me/watchlist/{movieId:[0-9]+}', [$watchlist, 'update']);                         // User
+$app->delete('/v1/me/watchlist/{movieId:[0-9]+}', [$watchlist, 'remove']);                      // User
 
 $app->run();

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Auth\Auth;
 use App\Errors\ApiException;
 use App\Repositories\MovieRepository;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -180,8 +181,11 @@ class MovieController
     // POST /v1/movies
     // body: {"title":"Heat","type":"movie","releaseYear":1995,"runtimeMinutes":170,"genre":"Crime","synopsis":"..."}
     // 201 + Location header + the new movie; 400 broken JSON; 415 not JSON (middleware); 422 invalid fields
+    // 401 not logged in; 403 not a curator or admin
     public function create(Request $request, Response $response): Response
     {
+        Auth::requireCurator($request);
+
         $input = $this->readJsonObject($request);
 
         [$movie, $errors] = $this->validateMovie($input);
@@ -197,9 +201,11 @@ class MovieController
 
     // PUT /v1/movies/{id}   same body as POST
     // replaces the whole movie: optional fields that are left out become null
-    // 200 + the updated movie; 404 unknown id; 400/415/422 as for POST
+    // 200 + the updated movie; 404 unknown id; 400/415/422 as for POST; 401/403 as for POST
     public function update(Request $request, Response $response, array $args): Response
     {
+        Auth::requireCurator($request);
+
         $id = (int) $args['id'];
 
         if ($this->movies->findById($id) === null) {
@@ -221,8 +227,11 @@ class MovieController
     // DELETE /v1/movies/{id}
     // 204 No Content (empty body); 404 unknown id
     // the movie's reviews and watchlist entries are deleted with it
+    // 401 not logged in; 403 not an admin
     public function delete(Request $request, Response $response, array $args): Response
     {
+        Auth::requireAdmin($request);
+
         $id = (int) $args['id'];
 
         if (!$this->movies->delete($id)) {

@@ -171,6 +171,18 @@ curl -X POST http://localhost:8080/v1/auth/logout -H "Authorization: Bearer <tok
 
 Only the SHA-256 hash of each token is stored (`api_tokens`), and passwords only as `password_hash()` values. In Postman, put the token under **Authorization → Bearer Token**.
 
+**Who can do what.** Reading movies, details and reviews needs no login. Everything else does (full table in [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md) section 3):
+
+| Action | Allowed for | Otherwise |
+|---|---|---|
+| Add or edit a movie | curators (level 3, e.g. rita) and admins | 401 not logged in, 403 not allowed |
+| Delete a movie | admins | 401 / 403 |
+| Write a review | any logged-in user; the author is always the logged-in user (`userId` in the body is ignored) | 401 |
+| Edit a review / delete a review | its author / its author or an admin | 401 / 403 |
+| Use a watchlist | its owner (an admin may read any watchlist). `/v1/me/watchlist...` works like `/v1/users/{yourId}/watchlist...` | 401 / 403 |
+
+The Postman collection logs in by itself (collection pre-request script), and `bin/consumer.php` logs in as rita and admin.
+
 ## Logs
 
 Every request writes one line to `logs/app.log` (the folder is created automatically and is not committed):

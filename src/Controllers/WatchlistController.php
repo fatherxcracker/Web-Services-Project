@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Auth\Auth;
 use App\Errors\ApiException;
 use App\Repositories\WatchlistRepository;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -24,7 +25,7 @@ class WatchlistController
     // GET /v1/users/{userId}/watchlist?page=&limit=&status=&genre=&type=
     public function list(Request $request, Response $response, array $args): Response
     {
-        $userId = (int) $args['userId'];
+        $userId = Auth::watchlistOwner($request, $args, adminMayRead: true);
 
         if (!$this->watchlist->userExists($userId)) {
             throw ApiException::notFound("User with id $userId not found");
@@ -91,7 +92,7 @@ class WatchlistController
     // POST /v1/users/{userId}/watchlist   body: {"movieId":3,"status":"planned"}
     public function add(Request $request, Response $response, array $args): Response
     {
-        $userId = (int) $args['userId'];
+        $userId = Auth::watchlistOwner($request, $args, adminMayRead: false);
 
         if (!$this->watchlist->userExists($userId)) {
             throw ApiException::notFound("User with id $userId not found");
@@ -135,7 +136,7 @@ class WatchlistController
     // GET /v1/users/{userId}/watchlist/{movieId}  (target of the Location header)
     public function show(Request $request, Response $response, array $args): Response
     {
-        $userId = (int) $args['userId'];
+        $userId = Auth::watchlistOwner($request, $args, adminMayRead: true);
         $movieId = (int) $args['movieId'];
 
         $item = $this->watchlist->findItem($userId, $movieId);
@@ -149,7 +150,7 @@ class WatchlistController
     // PUT /v1/users/{userId}/watchlist/{movieId}   body: {"status":"watched"}
     public function update(Request $request, Response $response, array $args): Response
     {
-        $userId = (int) $args['userId'];
+        $userId = Auth::watchlistOwner($request, $args, adminMayRead: false);
         $movieId = (int) $args['movieId'];
 
         // 1. 404 if the item does not exist
@@ -177,7 +178,7 @@ class WatchlistController
     // DELETE /v1/users/{userId}/watchlist/{movieId}  -> 204 No Content (404 if it is not on the list)
     public function remove(Request $request, Response $response, array $args): Response
     {
-        $userId = (int) $args['userId'];
+        $userId = Auth::watchlistOwner($request, $args, adminMayRead: false);
         $movieId = (int) $args['movieId'];
 
         if ($this->watchlist->findItem($userId, $movieId) === null) {
@@ -211,4 +212,4 @@ class WatchlistController
 
         return $input;
     }
-}
+}

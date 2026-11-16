@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Auth\Auth;
 use App\Errors\ApiException;
 use App\Repositories\ReviewRepository;
 use PDOException;
@@ -82,9 +83,12 @@ class ReviewController
         ]);
     }
 
-    // POST /v1/movies/{id}/reviews   body: {"userId":1,"rating":8,"body":"..."}
+    // POST /v1/movies/{id}/reviews   body: {"rating":8,"body":"..."}
+    // Logged-in users only (401). The author is ALWAYS the logged-in user:
+    // a "userId" in the body is ignored, so nobody can post a review as someone else.
     public function create(Request $request, Response $response, array $args): Response
     {
+        $userId = Auth::requireUser($request)['id'];
         $movieId = (int) $args['id'];
 
         if (!$this->reviews->movieExists($movieId)) {
@@ -96,13 +100,6 @@ class ReviewController
 
         // 2. Validate every field and collect ALL errors -> 422
         $errors = [];
-
-        $userId = $input['userId'] ?? null;
-        if (!is_int($userId) || $userId < 1) {
-            $errors[] = ['field' => 'userId', 'message' => 'is required and must be a positive whole number'];
-        } elseif (!$this->reviews->userExists($userId)) {
-            $errors[] = ['field' => 'userId', 'message' => "user $userId does not exist"];
-        }
 
         $rating = $input['rating'] ?? null;
         if (!is_int($rating) || $rating < 1 || $rating > 10) {
@@ -145,14 +142,18 @@ class ReviewController
 
     // PUT /v1/reviews/{id}   body: {"rating":9,"body":"..."}
     // Replaces the rating and body. The movie and the author cannot be changed.
+    // Only the author can edit it: 401 not logged in, 403 someone else's review.
     public function update(Request $request, Response $response, array $args): Response
     {
+        Auth::requireUser($request);
         $id = (int) $args['id'];
 
         // 1. 404 if the review does not exist
-        if ($this->reviews->findById($id) === null) {
+        $review = $this->reviews->findById($id);
+        if ($review === null) {
             throw ApiException::notFound("Review with id $id not found");
         }
+        Auth::requireOwner($request, $review['userId'], false, 'reviews');
 
         // 2. Broken JSON -> 400
         $input = $this->readJsonObject($request);
@@ -183,13 +184,17 @@ class ReviewController
     }
 
     // DELETE /v1/reviews/{id}  -> 204 No Content (404 if it does not exist)
+    // The author or an admin (moderation): 401 not logged in, 403 someone else's review.
     public function delete(Request $request, Response $response, array $args): Response
     {
+        Auth::requireUser($request);
         $id = (int) $args['id'];
 
-        if ($this->reviews->findById($id) === null) {
+        $review = $this->reviews->findById($id);
+        if ($review === null) {
             throw ApiException::notFound("Review with id $id not found");
         }
+        Auth::requireOwner($request, $review['userId'], true, 'reviews');
 
         $this->reviews->delete($id);
 
@@ -231,4 +236,4 @@ class ReviewController
             ->withHeader('Content-Type', 'application/json')
             ->withStatus($status);
     }
-}
+}
