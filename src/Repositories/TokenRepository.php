@@ -12,7 +12,15 @@ use PDO;
 // - expiry uses the database clock (NOW()), so PHP and MariaDB can't disagree about time zones
 class TokenRepository
 {
-    public const LIFETIME_HOURS = 24;
+    public const LIFETIME_HOURS = 24;     // default; TOKEN_LIFETIME_HOURS in config.local.php changes it
+    private const MAX_LIFETIME_HOURS = 720; // 30 days
+
+    // hours a new token stays valid: TOKEN_LIFETIME_HOURS (1 to 720) if set, otherwise 24
+    public static function lifetimeHours(): int
+    {
+        $hours = defined('TOKEN_LIFETIME_HOURS') ? (int) constant('TOKEN_LIFETIME_HOURS') : self::LIFETIME_HOURS;
+        return max(1, min(self::MAX_LIFETIME_HOURS, $hours));
+    }
 
     private ?PDO $pdo = null;
 
@@ -43,7 +51,7 @@ class TokenRepository
 
         $stmt = $this->db()->prepare(
             'INSERT INTO api_tokens (token_hash, user_id, expires_at)
-             VALUES (:tokenHash, :userId, NOW() + INTERVAL ' . self::LIFETIME_HOURS . ' HOUR)'
+             VALUES (:tokenHash, :userId, NOW() + INTERVAL ' . self::lifetimeHours() . ' HOUR)'
         );
         $stmt->execute(['tokenHash' => self::hash($token), 'userId' => $userId]);
 

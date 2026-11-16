@@ -18,7 +18,8 @@
     },
     "scripts": {
         "start": "php -S localhost:8080 -t public",
-        "client": "php -S localhost:5500 -t client"
+        "client": "php -S localhost:5500 -t client",
+        "reset-db": "php bin/db-reset.php"
     },
     "config": {
         "process-timeout": 0

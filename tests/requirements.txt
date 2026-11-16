@@ -1,0 +1,4 @@
+# Python tools for tests/contract_check.py (checks responses against docs/openapi.yaml)
+#   pip install -r tests/requirements.txt
+openapi-core==0.23.1
+requests>=2.31

@@ -1,4 +1,8 @@
 <?php
+// your private settings; a fresh clone has only config.example.php (README, "Install from a fresh clone")
+if (!is_file(__DIR__ . '/config.local.php')) {
+    throw new RuntimeException('Database/config.local.php is missing: copy Database/config.example.php to it and fill it in');
+}
 require_once __DIR__ . '/config.local.php';
 
 // connection to our db
