@@ -94,9 +94,10 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   └── css/style.css
 ├── tests/
 │   ├── contract_check.py    # checks real responses against docs/openapi.yaml
+│   ├── format_matrix.py     # every route in JSON, XML and YAML, success and error, against openapi.yaml
 │   ├── composite_check.php  # composite endpoint vs a fake TMDB: success, timeout, broken data, 429...
 │   ├── log_check.php        # safe logging: no tokens, passwords or keys in logs/app.log
-│   ├── requirements.txt     # Python packages for the contract check
+│   ├── requirements.txt     # Python packages for the contract check and the format matrix
 │   └── fake-tmdb/router.php # TEST DOUBLE: fake TMDB server with fixture data
 ├── composer.json            # dependencies + scripts: start, client, reset-db
 ├── composer.lock            # exact package versions
@@ -114,7 +115,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 | MariaDB (WAMPoon includes it) | the database | 10.5 | 10.11.14 |
 | Git | cloning | any | |
 | Node.js + Newman (`npm install -g newman`) | the Postman tests | Node 18 | Node 22.23, Newman 6.2.3 |
-| Python + `pip install -r tests/requirements.txt` | the contract check | 3.9 | 3.12, openapi-core 0.23.1 |
+| Python + `pip install -r tests/requirements.txt` | the contract check and the format matrix | 3.10 | 3.12, openapi-core 0.23.1 |
 
 PHP dependencies are pinned in `composer.lock`, so `composer install` installs exactly the versions we used.
 
@@ -162,6 +163,7 @@ on macOS/Linux use `cp` instead of `copy`.
    php bin/consumer.php
    newman run docs/CineCritique.postman_collection.json
    python tests/contract_check.py
+   python tests/format_matrix.py
    php tests/composite_check.php
    php tests/log_check.php
    ```
@@ -169,14 +171,17 @@ on macOS/Linux use `cp` instead of `copy`.
 
    | Command | Last line |
    |---|---|
-   | `php bin/consumer.php` | `41 passed, 0 failed` |
-   | `newman run ...` | 45 requests, 75 assertions, 0 failed |
+   | `php bin/consumer.php` | `106 passed, 0 failed` |
+   | `newman run ...` | 101 requests, 176 assertions, 0 failed |
    | `python tests/contract_check.py` | `50 responses match the contract, 0 do not` |
+   | `python tests/format_matrix.py` | `85 of 85 checks pass, 0 do not` |
    | `php tests/composite_check.php` | `11 of 11 scenarios behaved as expected ...` |
    | `php tests/log_check.php` | `RESULT: clean, nothing sensitive found` |
 
    Run `php bin/db-reset.php` again before running the suites a second time (the contract check registers
-   `contract_user` and blocks `sam` for the rate-limit test).
+   `contract_user` and blocks `sam` for the rate-limit test). The format matrix writes its results to
+   `docs/evidence/format_matrix.md` and `docs/evidence/format_matrix_responses.jsonl`; what it checks is in
+   [docs/FORMATS.md](docs/FORMATS.md). Security tests: [docs/SECURITY_TESTS.md](docs/SECURITY_TESTS.md).
 
 **If something goes wrong**
 
@@ -514,4 +519,4 @@ For detailed endpoint definitions, parameters, request bodies, responses, and st
 
 ## License
 
-This project was created for educational purposes.
+This project was created for educational purposes.

@@ -185,6 +185,12 @@ paths:
         '422':
           description: A filter value is invalid
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -277,6 +283,12 @@ paths:
         '400':
           description: Body is not valid JSON, or is valid JSON but not an object
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -293,6 +305,12 @@ paths:
         '422':
           description: One or more fields are invalid (all are listed)
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -345,6 +363,12 @@ paths:
         '404':
           description: No movie with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -417,6 +441,12 @@ paths:
         '404':
           description: No movie with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -429,6 +459,12 @@ paths:
         '400':
           description: Body is not valid JSON, or is valid JSON but not an object
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -445,6 +481,12 @@ paths:
         '422':
           description: One or more fields are invalid (all are listed)
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -485,6 +527,12 @@ paths:
         '404':
           description: No movie with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -605,6 +653,12 @@ paths:
         '404':
           description: No movie with this id (TMDB is not called)
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -664,6 +718,12 @@ paths:
         '404':
           description: No movie with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -678,6 +738,12 @@ paths:
         '422':
           description: A filter value is invalid
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -748,6 +814,12 @@ paths:
         '400':
           description: Body is not valid JSON, or is valid JSON but not an object
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -760,6 +832,12 @@ paths:
         '404':
           description: No movie with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -774,6 +852,12 @@ paths:
         '409':
           description: This user has already reviewed this movie (one review per user per movie)
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -788,6 +872,12 @@ paths:
         '422':
           description: One or more fields are invalid
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -836,6 +926,12 @@ paths:
         '404':
           description: No review with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -906,6 +1002,12 @@ paths:
         '400':
           description: Body is not valid JSON, or is valid JSON but not an object
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -918,6 +1020,12 @@ paths:
         '404':
           description: No review with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -934,6 +1042,12 @@ paths:
         '422':
           description: One or more fields are invalid
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -974,6 +1088,12 @@ paths:
         '404':
           description: Not found
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1016,6 +1136,12 @@ paths:
         '200':
           description: One page of the watchlist
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/WatchlistList'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/WatchlistList'
             application/json:
               schema:
                 $ref: '#/components/schemas/WatchlistList'
@@ -1036,6 +1162,12 @@ paths:
         '404':
           description: No user with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1096,6 +1228,12 @@ paths:
                 type: string
                 example: /v1/users/1/watchlist/3
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
             application/json:
               schema:
                 $ref: '#/components/schemas/WatchlistItem'
@@ -1104,6 +1242,12 @@ paths:
         '404':
           description: No user with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1118,6 +1262,12 @@ paths:
         '409':
           description: The movie is already on this user's watchlist
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1153,12 +1303,24 @@ paths:
         '200':
           description: The item exists
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
             application/json:
               schema:
                 $ref: '#/components/schemas/WatchlistItem'
         '404':
           description: That movie is not on this user's watchlist
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1207,6 +1369,12 @@ paths:
         '200':
           description: The updated item
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
             application/json:
               schema:
                 $ref: '#/components/schemas/WatchlistItem'
@@ -1215,6 +1383,12 @@ paths:
         '404':
           description: That movie is not on this user's watchlist
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1253,6 +1427,12 @@ paths:
         '404':
           description: Not found
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1294,6 +1474,12 @@ paths:
         '200':
           description: One page of the watchlist
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/WatchlistList'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/WatchlistList'
             application/json:
               schema:
                 $ref: '#/components/schemas/WatchlistList'
@@ -1314,6 +1500,12 @@ paths:
         '404':
           description: No user with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1369,6 +1561,12 @@ paths:
                 type: string
                 example: /v1/users/1/watchlist/3
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
             application/json:
               schema:
                 $ref: '#/components/schemas/WatchlistItem'
@@ -1377,6 +1575,12 @@ paths:
         '404':
           description: No user with this id
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1391,6 +1595,12 @@ paths:
         '409':
           description: The movie is already on this user's watchlist
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1423,12 +1633,24 @@ paths:
         '200':
           description: The item exists
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
             application/json:
               schema:
                 $ref: '#/components/schemas/WatchlistItem'
         '404':
           description: That movie is not on this user's watchlist
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1474,6 +1696,12 @@ paths:
         '200':
           description: The updated item
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/WatchlistItem'
             application/json:
               schema:
                 $ref: '#/components/schemas/WatchlistItem'
@@ -1482,6 +1710,12 @@ paths:
         '404':
           description: That movie is not on this user's watchlist
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1517,6 +1751,12 @@ paths:
         '404':
           description: Not found
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1570,6 +1810,12 @@ paths:
                 type: string
                 example: /v1/auth/me
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/User'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/User'
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
@@ -1615,6 +1861,12 @@ paths:
         '200':
           description: Logged in; the token is valid for 24 hours
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResult'
@@ -1628,6 +1880,12 @@ paths:
                 type: string
                 example: Bearer
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Error'
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
@@ -1671,6 +1929,12 @@ paths:
         '200':
           description: The account behind the token
           content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/User'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/User'
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
@@ -1828,6 +2092,12 @@ components:
             type: string
             example: Bearer
       content:
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/Error'
+        application/yaml:
+          schema:
+            $ref: '#/components/schemas/Error'
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
@@ -1840,6 +2110,12 @@ components:
     Forbidden:
       description: Logged in, but not allowed - not the owner, or not a high enough role
       content:
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/Error'
+        application/yaml:
+          schema:
+            $ref: '#/components/schemas/Error'
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
@@ -1852,6 +2128,12 @@ components:
     Conflict:
       description: Valid request, but it clashes with existing data (already taken / already exists)
       content:
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/Error'
+        application/yaml:
+          schema:
+            $ref: '#/components/schemas/Error'
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
@@ -1870,6 +2152,12 @@ components:
             type: integer
             example: 900
       content:
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/Error'
+        application/yaml:
+          schema:
+            $ref: '#/components/schemas/Error'
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
@@ -1894,6 +2182,12 @@ components:
     UnsupportedMediaType:
       description: The request body is not application/json
       content:
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/Error'
+        application/yaml:
+          schema:
+            $ref: '#/components/schemas/Error'
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
@@ -1906,6 +2200,12 @@ components:
     BadRequest:
       description: Body is not valid JSON, or is valid JSON but not an object
       content:
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/Error'
+        application/yaml:
+          schema:
+            $ref: '#/components/schemas/Error'
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
@@ -1918,6 +2218,12 @@ components:
     ValidationFailed:
       description: One or more fields or filters are invalid
       content:
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/Error'
+        application/yaml:
+          schema:
+            $ref: '#/components/schemas/Error'
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
@@ -1933,6 +2239,12 @@ components:
     ServerError:
       description: Unexpected server or database error
       content:
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/Error'
+        application/yaml:
+          schema:
+            $ref: '#/components/schemas/Error'
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
