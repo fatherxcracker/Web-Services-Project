@@ -14,7 +14,7 @@ declare(strict_types=1);
 //   3. create -> read -> update -> delete a movie as the right roles (cleans up after itself),
 //      after checking that a guest gets 401 and a normal user gets 403
 //   4. error handling: 404, 422, 400, 406
-//   5. XML output carries the same data as JSON
+//   5. XML and YAML output carry the same data as JSON
 // Exit code 0 = every check passed, 1 = something failed, 2 = the API is not running
 // or can't reach its database.
 
@@ -279,7 +279,7 @@ try {
     // -----------------------------------------------------------------------------------
     // 5. XML carries the same data as JSON
     // -----------------------------------------------------------------------------------
-    section('5. XML output');
+    section('5. XML and YAML output');
 
     $json = api('GET', "/v1/movies/{$firstId}");
     $xmlRes = api('GET', "/v1/movies/{$firstId}", null, ['Accept' => 'application/xml']);
@@ -293,6 +293,17 @@ try {
         check((string) $xml->title === ($json['json']['title'] ?? null) && (int) $xml->id === $firstId,
             "same title in XML and JSON: \"{$xml->title}\"");
     }
+
+    // YAML: every string is double-quoted, so the title line is exactly title: "<json-encoded title>"
+    $yamlRes = api('GET', "/v1/movies/{$firstId}", null, ['Accept' => 'application/yaml']);
+    check($yamlRes['status'] === 200 && str_starts_with($yamlRes['headers']['content-type'] ?? '', 'application/yaml'),
+        'Accept: application/yaml -> ' . ($yamlRes['headers']['content-type'] ?? '?'));
+    $titleLine = 'title: ' . json_encode($json['json']['title'] ?? '', JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    check(str_starts_with($yamlRes['body'], "---\n") && str_contains($yamlRes['body'], "\nid: {$firstId}\n")
+        && str_contains($yamlRes['body'], "\n{$titleLine}\n"), "same id and title in YAML and JSON ({$titleLine})");
+
+    $res = api('GET', '/v1/movies/999999', null, ['Accept' => 'application/yaml']);
+    check($res['status'] === 404 && str_contains($res['body'], 'code: "NOT_FOUND"'), "errors in YAML too -> {$res['status']}");
 } catch (Throwable $e) {
     $failed++;
     echo "\n  [FAIL] stopped early: {$e->getMessage()}\n";

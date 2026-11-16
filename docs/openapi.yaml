@@ -34,12 +34,14 @@ info:
       within 15 minutes.
 
     **Content negotiation (all /v1 routes)** - see docs/FORMATS.md for the full matrix
-    - Output: `application/json` (default) or `application/xml` (also `text/xml`), chosen by
-      the `Accept` header with q-values. No `Accept`, `*/*` or a browser `Accept` (contains
-      `text/html`) gives JSON. Errors follow the same rule.
-    - An `Accept` header that allows neither JSON nor XML returns **406** (in JSON).
-    - XML carries exactly the same data as JSON: root `<response>`, list entries `<item>`,
-      null values as `<field nil="true"/>`.
+    - Output: `application/json` (default), `application/xml` (also `text/xml`) or
+      `application/yaml` (also `text/yaml`, `application/x-yaml`), chosen by the `Accept` header
+      with q-values. No `Accept`, `*/*` or a browser `Accept` (contains `text/html`) gives JSON.
+      Errors follow the same rule.
+    - An `Accept` header that allows none of these returns **406** (in JSON).
+    - XML and YAML carry exactly the same data as JSON. XML: root `<response>`, list entries
+      `<item>`, null values as `<field nil="true"/>`. YAML: block style, every string double-quoted
+      (so text like "yes" or "12:30" stays text), `null`, `[]` for an empty list.
     - Every response has `Vary: Accept` and `X-Request-Id` headers.
     - Input: `POST`/`PUT`/`PATCH` bodies must be `application/json`, otherwise **415**.
       XML request bodies are planned for Build 3.
@@ -100,6 +102,9 @@ paths:
           description: One page of movies (may be empty)
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/MovieList'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/MovieList'
             application/json:
@@ -236,6 +241,9 @@ paths:
             application/xml:
               schema:
                 $ref: '#/components/schemas/Movie'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Movie'
             application/json:
               schema:
                 $ref: '#/components/schemas/Movie'
@@ -299,6 +307,9 @@ paths:
           description: The movie exists
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Movie'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Movie'
             application/json:
@@ -367,6 +378,9 @@ paths:
           description: The updated movie
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Movie'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Movie'
             application/json:
@@ -478,6 +492,9 @@ paths:
           description: The movie exists (TMDB data may be unavailable)
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/MovieDetails'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/MovieDetails'
             application/json:
@@ -598,6 +615,9 @@ paths:
             application/xml:
               schema:
                 $ref: '#/components/schemas/ReviewList'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
             application/json:
               schema:
                 $ref: '#/components/schemas/ReviewList'
@@ -681,6 +701,9 @@ paths:
                 example: /v1/reviews/15
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Review'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Review'
             application/json:
@@ -768,6 +791,9 @@ paths:
             application/xml:
               schema:
                 $ref: '#/components/schemas/Review'
+            application/yaml:
+              schema:
+                $ref: '#/components/schemas/Review'
             application/json:
               schema:
                 $ref: '#/components/schemas/Review'
@@ -825,6 +851,9 @@ paths:
           description: The updated review
           content:
             application/xml:
+              schema:
+                $ref: '#/components/schemas/Review'
+            application/yaml:
               schema:
                 $ref: '#/components/schemas/Review'
             application/json:
@@ -1760,7 +1789,7 @@ components:
               message: Too many failed logins. Try again in 15 minutes.
               requestId: 04d52e74be48a4fa
     NotAcceptable:
-      description: The Accept header allows neither application/json nor application/xml
+      description: The Accept header allows none of application/json, application/xml or application/yaml
       content:
         application/json:
           schema:
@@ -1769,7 +1798,7 @@ components:
             error:
               status: 406
               code: NOT_ACCEPTABLE
-              message: 'Not Acceptable. Supported formats: application/json, application/xml.'
+              message: 'Not Acceptable. Supported formats: application/json, application/xml, application/yaml.'
               requestId: c470fd91978a4149
     UnsupportedMediaType:
       description: The request body is not application/json
@@ -2308,4 +2337,4 @@ components:
                     example: rating
                   message:
                     type: string
-                    example: must be between 1 and 10
+                    example: must be between 1 and 10

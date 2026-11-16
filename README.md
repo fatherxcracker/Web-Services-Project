@@ -64,7 +64,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   └── empty_fixture.sql    # empty test database for the empty-list check
 ├── docs/
 │   ├── openapi.yaml         # API specification
-│   ├── FORMATS.md           # JSON/XML content negotiation
+│   ├── FORMATS.md           # JSON/XML/YAML content negotiation
 │   ├── SECURITY_PLAN.md     # roles, ownership, public/private routes, login (Build 3)
 │   ├── BUILD1_HANDOFF.md    # Build 1 checks
 │   └── BUILD2_HANDOFF.md    # Build 2 requirement -> evidence, what moves to Build 3
@@ -79,7 +79,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── External/            # TMDB client and importer
 │   ├── Middleware/          # request ID, logging, CORS, content negotiation
 │   ├── Errors/              # ApiException + global error handler
-│   ├── Http/                # Accept parsing, XML encoder
+│   ├── Http/                # Accept parsing, XML and YAML encoders
 │   └── Logging/             # logs/app.log writer
 ├── client/                  # separate JS client (other origin, uses CORS)
 │   ├── index.html           # dashboard: movies (James), reviews (Deven)
@@ -299,7 +299,7 @@ The **Request log** at the bottom lists every call with its status and `X-Reques
 2. **Details:** the composite endpoint, with our data, reviews and TMDB (or the reason TMDB was unavailable)
 3. **CRUD:** creates a test movie, reads it, updates it, deletes it and checks it's gone, so nothing is left behind
 4. **Errors:** 404, 422 with field details, 400 for broken JSON, 406, and the `requestId` matching `X-Request-Id`
-5. **XML:** the same movie in XML has the same data as in JSON
+5. **XML and YAML:** the same movie in XML and in YAML has the same data as in JSON, and errors come back in YAML too
 
 With `composer start` running, open a second terminal in the project folder:
 
@@ -308,7 +308,7 @@ php bin/consumer.php
 php bin/consumer.php --base=http://localhost:8081   :: another server, e.g. the empty test database
 ```
 
-It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `33 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
+It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `36 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
 
 ## Contract check (OpenAPI)
 

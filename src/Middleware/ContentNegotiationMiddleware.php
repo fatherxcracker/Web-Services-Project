@@ -5,7 +5,6 @@ namespace App\Middleware;
 
 use App\Errors\ApiException;
 use App\Http\Negotiator;
-use App\Http\XmlEncoder;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -35,7 +34,7 @@ class ContentNegotiationMiddleware implements MiddlewareInterface
         // 1. Accept: what the client wants back
         $format = Negotiator::pick($request->getHeaderLine('Accept'));
         if ($format === null) {
-            throw ApiException::notAcceptable('Not Acceptable. Supported formats: application/json, application/xml.');
+            throw ApiException::notAcceptable('Not Acceptable. Supported formats: application/json, application/xml, application/yaml.');
         }
 
         // 2. Content-Type: only checked when a body is actually sent
@@ -54,14 +53,14 @@ class ContentNegotiationMiddleware implements MiddlewareInterface
         // tell caches the answer depends on the Accept header
         $response = $response->withAddedHeader('Vary', 'Accept');
 
-        // 3. convert the JSON body to XML when the client asked for XML
-        if ($format === Negotiator::XML && str_starts_with($response->getHeaderLine('Content-Type'), 'application/json')) {
+        // 3. convert the JSON body to XML or YAML when the client asked for one of those
+        if ($format !== Negotiator::JSON && str_starts_with($response->getHeaderLine('Content-Type'), 'application/json')) {
             $data = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
 
             if (is_array($data)) {
                 $response = $response
-                    ->withBody($this->streams->createStream(XmlEncoder::encode($data)))
-                    ->withHeader('Content-Type', Negotiator::contentType(Negotiator::XML));
+                    ->withBody($this->streams->createStream(Negotiator::encode($data, $format)))
+                    ->withHeader('Content-Type', Negotiator::contentType($format));
             }
         }
 
