@@ -36,14 +36,16 @@ Every `/v1` response has `Vary: Accept` (and `X-Request-Id`).
 | Method | `Content-Type` | Result |
 |---|---|---|
 | `GET`, `DELETE` | not checked | normal |
-| `POST`, `PUT`, `PATCH` with a body | `application/json` | normal |
-| `POST`, `PUT`, `PATCH` with a body | `application/xml` or `text/xml` | converted to JSON, then normal |
-| `POST`, `PUT`, `PATCH` with a body | anything else (YAML included) or missing | **415** |
+| `POST`, `PUT` with a body (also `application/json; charset=utf-8`) | `application/json` | normal |
+| `POST`, `PUT` with a body | `application/xml` or `text/xml` | converted to JSON, then normal |
+| `POST`, `PUT` with a body | anything else (YAML included) or missing | **415** |
 | `POST` with no body (e.g. `/v1/auth/logout`) | not checked | normal |
 
 ## Route and format matrix
 
-"Yes" means tested. Output in all three formats comes from the middleware, so every route gets it.
+Every "Yes" below is checked by `tests/format_matrix.py`: it sends each route as JSON, XML and YAML and
+records status, Content-Type and body (`docs/evidence/format_matrix.md` and
+`docs/evidence/format_matrix_responses.jsonl`). See "How it is verified" at the end of this file.
 
 | Route | JSON out | XML out | YAML out | JSON in | XML in |
 |---|---|---|---|---|---|
@@ -67,7 +69,14 @@ Every `/v1` response has `Vary: Accept` (and `X-Request-Id`).
 | `GET /v1/users/{userId}/watchlist/{movieId}` and `/v1/me/...` | Yes | Yes | Yes | n/a | n/a |
 | `PUT /v1/users/{userId}/watchlist/{movieId}` and `/v1/me/...` | Yes | Yes | Yes | Yes | Yes |
 | `DELETE /v1/users/{userId}/watchlist/{movieId}` and `/v1/me/...` | 204, no body | 204, no body | 204, no body | n/a | n/a |
-| Error responses (400-500) | Yes | Yes | Yes | n/a | n/a |
+| Error responses 400, 401, 403, 404, 409, 415, 422, 429 | Yes | Yes | Yes | n/a | n/a |
+| Error response 406 (nothing the client accepts) | Yes | **no: always JSON** | **no: always JSON** | n/a | n/a |
+
+Notes on the table:
+- A `204` has no body in any format. The PHP development server may label that empty body `Content-Type: text/html`; ignore it.
+- A 406 is always JSON because there is no format the client said it accepts.
+- A 500 uses the same error handler and so the same formats, but the matrix cannot trigger one on purpose, so it is not listed as tested.
+- There are no `PATCH` routes.
 
 ## Semantic consistency
 
@@ -76,7 +85,9 @@ XML and YAML carry exactly the same data as JSON.
 **XML**
 - The root element is `<response>`.
 - Object keys become elements with the same names (`releaseYear` gives `<releaseYear>`).
-- List entries are `<item>`; entries of `details` (422 field errors) are `<detail>`.
+- List entries are `<item>`. A list whose name ends in `s` names its entries in the singular instead: `details` (422 field errors)
+  gives `<detail>`, `genres` (TMDB data) gives `<genre>`. The exception is `data` (list pages), which gives `<item>`;
+  `cast` and `latest` end in other letters, so they give `<item>` too.
 - `null` becomes an empty element with `nil="true"`, e.g. `<posterUrl nil="true"/>`.
 - Numbers and booleans are written as text (`1977`, `8.5`, `true`).
 
@@ -105,11 +116,9 @@ releaseYear: 1977
 posterUrl: null
 ```
 
-**How it was checked:** each route was requested as JSON and as YAML and the decoded data compared
-(YAML read back with a standard YAML parser): identical for 23 responses, including the list, the
-composite, reviews, `/v1/me/watchlist`, `/v1/auth/me`, 404/422 errors, and 11 test movies whose titles
-were `yes`, `null`, `12:30`, `8.5`, `~`, `0x1F`, quotes, accents and line breaks. Error responses
-differ only in `requestId`, which is unique per request. XML was checked the same way in Build 2.
+**Pitfalls the tests cover for YAML and XML:** sixteen awkward titles (`yes`, `null`, `true`, `12:30`, `8.5`,
+`~`, `0x1F`, `- dash`, `: colon`, `#hash`, quotes, accents, a line break, `1e3`) are stored, read back as JSON,
+YAML and XML, and compared. YAML gives back exactly the same text as JSON; XML does too.
 
 ## XML request bodies
 
@@ -138,6 +147,28 @@ is read exactly like `{"title":"Heat","type":"movie","releaseYear":1995,"posterU
 | A `DOCTYPE` or `<!ENTITY` | **400** (blocks XXE and entity bombs); the parser also never uses the network |
 | More than 64 KB | **400** |
 
-**How it was checked:** the same movie was created once with JSON and once with XML, and the two
-database rows were identical (title `1984` stayed text, `posterUrl` null). Login, register, reviews
-and watchlist add/update were also sent as XML. YAML request bodies are not supported: **415**.
+YAML request bodies are not supported: **415**.
+
+## How it is verified
+
+```
+php bin/db-reset.php
+composer start
+pip install -r tests/requirements.txt
+python tests/format_matrix.py
+```
+
+The script writes `docs/evidence/format_matrix.md` (one line per case) and
+`docs/evidence/format_matrix_responses.jsonl` (every response: status, Content-Type, body). It checks:
+
+| Check | What it proves |
+|---|---|
+| Same status in JSON, XML and YAML | negotiation never changes the outcome |
+| `Content-Type` is the requested format | the header matches the body |
+| `Vary: Accept` and `X-Request-Id` on every response | caches and logs work for all formats |
+| XML and YAML decode and carry the same data as JSON | no data lost or changed (ids, tokens, timestamps and request ids are ignored: they are unique per request) |
+| The JSON body matches the schema in `docs/openapi.yaml` | the contract is true; XML and YAML hold the same data, so they match it too |
+| `docs/openapi.yaml` declares that format for that route and status | the docs say what really happens (every response lists JSON, XML and YAML except 406: JSON only) |
+| A request body as JSON and as XML gives the same result; as YAML gives **415** | input formats work as listed |
+| Every `Accept` and `Content-Type` rule in the tables above | the rules are real |
+| The XML body rules (flat fields, `nil`, numbers, nested, repeated, broken, `DOCTYPE`, 64 KB) | the XML section above is real |

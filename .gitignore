@@ -7,3 +7,4 @@ Database/config.local.php
 
 # macOS
 .DS_Store
+.venv/
