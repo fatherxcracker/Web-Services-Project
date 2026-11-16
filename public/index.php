@@ -28,6 +28,8 @@ use Slim\Psr7\Factory\StreamFactory;
 // never print PHP errors into responses; they go to the log instead
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
+// stack traces in logs/app.log must not show function arguments (a password passed to password_verify, a token...)
+ini_set('zend.exception_ignore_args', '1');
 error_reporting(E_ALL);
 
 // turn PHP warnings/notices into exceptions so the ErrorHandler returns a clean JSON 500
@@ -77,7 +79,8 @@ $app->add(new ContentNegotiationMiddleware(new StreamFactory()));
 
 // Auth: who is calling? Sets the 'user' request attribute from "Authorization: Bearer <token>",
 // or null for a guest. It never blocks a request; protected routes check it (src/Auth/Auth.php).
-$app->add(new AuthMiddleware(new TokenRepository(db_connect(...))));
+// It also logs every 401/403/429 as an "AUTH ..." line with the user id (never the token).
+$app->add(new AuthMiddleware(new TokenRepository(db_connect(...)), $logger));
 
 // global exception handler: every error becomes the same JSON shape (see src/Errors/ErrorHandler.php)
 $errorMiddleware = $app->addErrorMiddleware(false, false, false);
@@ -99,7 +102,8 @@ $watchlist = new WatchlistController(new WatchlistRepository(db_connect(...)));
 $auth = new AuthController(
     new UserRepository(db_connect(...)),
     new TokenRepository(db_connect(...)),
-    new LoginAttemptRepository(db_connect(...))
+    new LoginAttemptRepository(db_connect(...)),
+    $logger
 );
 $details = new MovieDetailsController(
     new MovieRepository(db_connect(...)),

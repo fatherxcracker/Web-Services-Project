@@ -118,12 +118,16 @@ class ErrorHandler
 
     // 4xx = client mistake, one short line; 5xx = our bug, full exception with stack trace
     // (the RequestLoggingMiddleware also writes the method/path/status line with the same request ID)
+    // 401, 403 and 429 log only the code: their messages are about logins and tokens, and the
+    // AuthMiddleware already writes an "AUTH ..." line with the user id (never the token or password)
     private function log(Request $request, Throwable $e, int $status, string $requestId): void
     {
         $line = sprintf('%d %s %s', $status, $request->getMethod(), $request->getUri()->getPath());
 
         if ($status >= 500) {
             $this->logger->error($requestId, $line, $e);
+        } elseif (in_array($status, [401, 403, 429], true)) {
+            $this->logger->warning($requestId, $line . ' ' . self::CODES[$status]);
         } else {
             $this->logger->warning($requestId, $line . ' ' . $e->getMessage());
         }

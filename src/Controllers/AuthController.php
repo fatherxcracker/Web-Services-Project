@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Auth\Auth;
 use App\Errors\ApiException;
+use App\Logging\Logger;
 use App\Repositories\LoginAttemptRepository;
 use App\Repositories\TokenRepository;
 use App\Repositories\UserRepository;
@@ -17,6 +18,9 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 //   POST /v1/auth/login      email + password -> token          200 / 401
 //   POST /v1/auth/logout     the token stops working            204 / 401
 //   GET  /v1/auth/me         who does this token belong to?     200 / 401
+//
+// Log lines (logs/app.log) carry only user ids, never an email, password or token:
+//   AUTH register user=6 / AUTH login ok user=1 / AUTH login failed user=1 / AUTH login failed (unknown account) / AUTH logout user=1
 class AuthController
 {
     private const USERNAME_PATTERN = '/^[A-Za-z0-9_]{3,50}$/'; // users.username VARCHAR(50)
@@ -41,7 +45,8 @@ class AuthController
     public function __construct(
         private UserRepository $users,
         private TokenRepository $tokens,
-        private LoginAttemptRepository $attempts
+        private LoginAttemptRepository $attempts,
+        private Logger $logger
     ) {
     }
 
@@ -89,6 +94,8 @@ class AuthController
             throw $e;
         }
 
+        $this->audit($request, "register user={$id}");
+
         return $this->json($response, $this->users->findById($id), 201)
             ->withHeader('Location', '/v1/auth/me');
     }
@@ -134,6 +141,7 @@ class AuthController
         $hash = $user['password_hash'] ?? self::DUMMY_HASH;
         if (!password_verify($password, $hash) || $user === null) {
             $this->attempts->record($email, $ip);   // counted for the rate limit (never the password)
+            $this->audit($request, 'login failed ' . ($user !== null ? 'user=' . $user['user_id'] : '(unknown account)'));
             throw ApiException::unauthorized(self::LOGIN_FAILED);
         }
 
@@ -146,6 +154,7 @@ class AuthController
 
         $this->tokens->deleteExpired();
         [$token, $expiresAt] = $this->tokens->issue((int) $user['user_id']);
+        $this->audit($request, 'login ok user=' . $user['user_id']);
 
         // the only time the token is ever shown: the database keeps just its hash
         return $this->json($response, [
@@ -159,8 +168,9 @@ class AuthController
     // POST /v1/auth/logout   Authorization: Bearer <token>
     public function logout(Request $request, Response $response): Response
     {
-        Auth::requireUser($request);
+        $user = Auth::requireUser($request);
         $this->tokens->revoke($request->getAttribute('token'));
+        $this->audit($request, 'logout user=' . $user['id']);
         return $response->withStatus(204);
     }
 
@@ -168,6 +178,12 @@ class AuthController
     public function me(Request $request, Response $response): Response
     {
         return $this->json($response, Auth::requireUser($request));
+    }
+
+    // one "AUTH ..." line with the request ID (see the list at the top)
+    private function audit(Request $request, string $event): void
+    {
+        $this->logger->info($request->getAttribute('requestId', '-'), 'AUTH ' . $event);
     }
 
     private function readJsonObject(Request $request): array

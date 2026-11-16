@@ -90,6 +90,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 ├── tests/
 │   ├── contract_check.py    # checks real responses against docs/openapi.yaml
 │   ├── composite_check.php  # composite endpoint vs a fake TMDB: success, timeout, broken data, 429...
+│   ├── log_check.php        # safe logging: no tokens, passwords or keys in logs/app.log
 │   └── fake-tmdb/router.php # TEST DOUBLE: fake TMDB server with fixture data
 ├── composer.json
 └── README.md
@@ -197,6 +198,32 @@ Every request writes one line to `logs/app.log` (the folder is created automatic
 ```
 
 Every response has an `X-Request-Id` header, and error bodies include the same `requestId`. Search the log for that ID to find the request and, for a 500, the full error and stack trace.
+
+Logins and refused requests get their own `AUTH` line, with the user id only:
+
+```
+INFO    [e0401872d7fa3d42] AUTH login ok user=2
+INFO    [54349c6e47ef3dcb] AUTH login failed user=3
+WARNING [79de3a78cc3aa114] AUTH 403 user=2 POST /v1/movies
+WARNING [b0c6a3b750582f5d] AUTH 401 (no token) POST /v1/movies
+WARNING [3e6f803c78d3c3ad] AUTH 429 (no token) POST /v1/auth/login
+```
+
+**Never logged:** tokens, the `Authorization` header, passwords, emails of failed logins, the TMDB key. `src/Logging/Logger.php` also hides anything that looks like one (`[token hidden]`, `[secret hidden]`, `[key hidden]`) before writing, and stack traces never include function arguments.
+
+### Safe-logging check
+
+`tests/log_check.php` searches the log for `Bearer`, `password`, `api_key`, any 64-character token, the demo passwords and the real TMDB key, and checks that error responses never show PHP errors or stack traces. With `composer start` running:
+
+```bat
+php tests/log_check.php --clear
+php bin/consumer.php
+newman run docs/CineCritique.postman_collection.json
+python tests/contract_check.py
+php tests/log_check.php --save
+```
+
+It should end with `RESULT: clean, nothing sensitive found`. `--save` keeps the result in `docs/evidence/log_check.txt`.
 
 ## TMDB (external movie data)
 

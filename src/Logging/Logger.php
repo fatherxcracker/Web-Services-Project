@@ -36,10 +36,30 @@ class Logger
         $this->write('ERROR', $requestId, $message);
     }
 
+    // safety net: hides anything that looks like a secret, even if some future code tries to log it.
+    // The replacements don't contain the words "Bearer", "password" or "api_key",
+    // so a search of the log for those words (tests/log_check.php) stays empty.
+    public static function redact(string $text): string
+    {
+        return preg_replace([
+            '/\bBearer\s+\S+/i',                          // Authorization: Bearer <token>
+            '/\b[0-9a-f]{64}\b/i',                          // a login token (64 hex characters) or its hash
+            '/\bapi_key=[^&\s)\'"]*/i',                    // TMDB key in a URL
+            '/"password"\s*:\s*"(?:[^"\\\\]|\\\\.)*"/i', // "password":"..." in a JSON body
+            '/\bpassword=[^&\s]*/i',                        // password=... in a query string or form
+        ], [
+            '[token hidden]',
+            '[token hidden]',
+            '[key hidden]',
+            '"[secret hidden]"',
+            '[secret hidden]',
+        ], $text) ?? '[log line hidden: could not be checked]';
+    }
+
     // e.g. 2026-10-30T15:20:01-04:00 INFO [c470fd91978a4149] GET /v1/movies/1 200 4.2ms
     private function write(string $level, string $requestId, string $message): void
     {
-        $line = sprintf("%s %s [%s] %s\n", date('c'), $level, $requestId, $message);
+        $line = sprintf("%s %s [%s] %s\n", date('c'), $level, $requestId, self::redact($message));
 
         // logging must never break a request: if the file can't be written, fall back to the PHP error log
         try {
