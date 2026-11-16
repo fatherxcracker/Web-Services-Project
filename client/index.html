@@ -23,6 +23,11 @@
 
 <main class="container pb-5">
 
+    <!-- login (#73): the token is sent as "Authorization: Bearer ..." on every call below -->
+    <section id="auth" class="mb-4">
+        <div class="card p-3" id="auth-box"></div>
+    </section>
+
     <!-- ===================================================================== -->
     <!-- MOVIES (James)                                                        -->
     <!-- ===================================================================== -->
@@ -222,11 +227,7 @@
                     <h2 class="h5 mb-3" id="rv-form-title">Add a review (POST)</h2>
 
                     <form id="rv-form" novalidate>
-                        <div class="mb-2">
-                            <label class="form-label small mb-1" for="rv-userId">User ID * <span class="text-secondary">(until login exists)</span></label>
-                            <input class="form-control form-control-sm" id="rv-userId" name="userId" type="number" step="1">
-                            <div class="invalid-feedback" data-feedback="userId"></div>
-                        </div>
+                        <p class="small text-secondary mb-2" id="rv-author"></p>
                         <div class="mb-2">
                             <label class="form-label small mb-1" for="rv-rating">Rating (1-10) *</label>
                             <input class="form-control form-control-sm" id="rv-rating" name="rating" type="number" step="1">
@@ -266,6 +267,7 @@
 
 <script src="js/api.js"></script>
 <script>document.getElementById('api-base').textContent = 'API: ' + API_BASE;</script>
+<script src="js/auth.js"></script>
 <script src="js/movies.js"></script>
 <script src="js/reviews.js"></script>
 </body>
