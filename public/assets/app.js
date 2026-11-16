@@ -387,7 +387,7 @@ function watchlistUrl(page) {
     const params = new URLSearchParams({ page: String(page), limit: String(WATCHLIST_PAGE_SIZE) });
     const status = document.getElementById('wl-f-status').value;
     if (status) params.set('status', status);
-    return `${API}/users/${currentUser().id}/watchlist?${params}`;
+    return `${API}/me/watchlist?${params}`;
 }
 
 async function loadWatchlist(page = 1) {
@@ -439,7 +439,7 @@ async function changeWatchStatus(select) {
     const movieId = select.dataset.statusFor;
     select.disabled = true;
     try {
-        const { status, body } = await sendJson('PUT', `${API}/users/${currentUser().id}/watchlist/${movieId}`, { status: select.value });
+        const { status, body } = await sendJson('PUT', `${API}/me/watchlist/${movieId}`, { status: select.value });
         if (status !== 200) throw { code: status, body };
         select.dataset.current = select.value;
         box.innerHTML = `<div class="alert alert-success py-2 mb-2">Status changed to "${esc(body.status)}".</div>`;
@@ -467,7 +467,7 @@ async function removeFromWatchlist(button) {
     }
     button.disabled = true;
     try {
-        const { status, body } = await sendJson('DELETE', `${API}/users/${currentUser().id}/watchlist/${button.dataset.remove}`);
+        const { status, body } = await sendJson('DELETE', `${API}/me/watchlist/${button.dataset.remove}`);
         if (status !== 204) throw { code: status, body };
         await loadWatchlist(watchlist.page);
         box.innerHTML = '<div class="alert alert-success py-2 mb-2">Removed from your watchlist (204).</div>';
@@ -499,7 +499,7 @@ async function addToWatchlist(movieId) {
     const box = document.getElementById('wl-add-message');
     const status = document.getElementById('wl-add-status').value;
     try {
-        const res = await sendJson('POST', `${API}/users/${currentUser().id}/watchlist`, { movieId, status });
+        const res = await sendJson('POST', `${API}/me/watchlist`, { movieId, status });
         if (res.status === 201) {
             box.innerHTML = `<div class="alert alert-success py-2 mb-0">Added to your watchlist as "${esc(res.body.status)}". <a href="watchlist.html">Open the watchlist</a></div>`;
         } else if (res.status === 409) {
@@ -660,7 +660,7 @@ async function submitReview(event) {
         const editing = reviewState.editId;
         const res = editing
             ? await sendJson('PUT', `${API}/reviews/${editing}`, { rating, body })
-            : await sendJson('POST', `${API}/movies/${reviewState.movieId}/reviews`, { userId: currentUser().id, rating, body });   // from #71 on the API takes the author from the token and ignores userId
+            : await sendJson('POST', `${API}/movies/${reviewState.movieId}/reviews`, { rating, body });   // the API takes the author from the token
         if (res.status !== 200 && res.status !== 201) {
             showReviewFieldErrors(res.body?.error?.details || []);   // the API's 422, shown on the same fields
             box.innerHTML = apiErrorHtml(res.status, res.body);
