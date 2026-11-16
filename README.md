@@ -87,6 +87,8 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── js/movies.js         # movies list, form, delete
 │   ├── js/reviews.js        # reviews list, form, delete
 │   └── css/style.css
+├── tests/
+│   └── contract_check.py    # checks real responses against docs/openapi.yaml
 ├── composer.json
 └── README.md
 ```
@@ -306,7 +308,18 @@ php bin/consumer.php
 php bin/consumer.php --base=http://localhost:8081   :: another server, e.g. the empty test database
 ```
 
-It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `27 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
+It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `33 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
+
+## Contract check (OpenAPI)
+
+`tests/contract_check.py` sends about 50 real requests (successes and every kind of error: 400, 401, 403, 404, 409, 415, 422, 429) and checks each response's status code, headers and body against `docs/openapi.yaml`. Reseed first, then with `composer start` running:
+
+```bat
+pip install openapi-core requests
+python tests/contract_check.py
+```
+
+It ends with `50 responses match the contract, 0 do not` (exit code 0). It leaves `sam@example.com` blocked for 15 minutes because it tests the login rate limit; run `DELETE FROM login_attempts;` to unblock him.
 
 ## Testing
 
