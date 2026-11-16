@@ -165,7 +165,7 @@ curl -X POST http://localhost:8080/v1/auth/logout -H "Authorization: Bearer <tok
 | Endpoint | Success | Errors |
 |---|---|---|
 | `POST /v1/auth/register` `{"username","email","password"}` | 201, the new user (role `user`, level 1) | 422 invalid fields, 409 email or username taken |
-| `POST /v1/auth/login` `{"email","password"}` | 200, a token valid for 24 hours | 401 "Invalid email or password" (same message for both cases) |
+| `POST /v1/auth/login` `{"email","password"}` | 200, a token valid for 24 hours | 401 "Invalid email or password" (same message for both cases); 429 with `Retry-After` after 5 failures for one email (or 20 from one IP) within 15 minutes |
 | `POST /v1/auth/logout` | 204, the token stops working | 401 missing, invalid or expired token |
 | `GET /v1/auth/me` | 200, the logged-in user | 401 |
 

@@ -14,6 +14,7 @@ use App\Middleware\ContentNegotiationMiddleware;
 use App\Middleware\CorsMiddleware;
 use App\Middleware\RequestIdMiddleware;
 use App\Middleware\RequestLoggingMiddleware;
+use App\Repositories\LoginAttemptRepository;
 use App\Repositories\MovieRepository;
 use App\Repositories\ReviewRepository;
 use App\Repositories\TokenRepository;
@@ -95,7 +96,11 @@ $app->add(new RequestIdMiddleware());
 $controller = new MovieController(new MovieRepository(db_connect(...)));
 $reviews = new ReviewController(new ReviewRepository(db_connect(...)));
 $watchlist = new WatchlistController(new WatchlistRepository(db_connect(...)));
-$auth = new AuthController(new UserRepository(db_connect(...)), new TokenRepository(db_connect(...)));
+$auth = new AuthController(
+    new UserRepository(db_connect(...)),
+    new TokenRepository(db_connect(...)),
+    new LoginAttemptRepository(db_connect(...))
+);
 $details = new MovieDetailsController(
     new MovieRepository(db_connect(...)),
     new ReviewRepository(db_connect(...)),
@@ -111,7 +116,7 @@ $app->get('/', fn (Request $req, Response $res) =>
 
 // accounts and login (Build 3, SECURITY_PLAN.md section 4)
 $app->post('/v1/auth/register', [$auth, 'register']);    // Public
-$app->post('/v1/auth/login', [$auth, 'login']);          // Public
+$app->post('/v1/auth/login', [$auth, 'login']);          // Public (rate-limited: 429)
 $app->post('/v1/auth/logout', [$auth, 'logout']);        // User
 $app->get('/v1/auth/me', [$auth, 'me']);                 // User
 
