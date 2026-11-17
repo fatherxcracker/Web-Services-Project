@@ -11,6 +11,10 @@ declare(strict_types=1);
 //
 //  The first part of the path picks the behaviour, e.g. /slow/movie/11 waits 6 seconds.
 //  Modes: ok, slow, malformed, wrongshape, oversized, quota, unauthorized, notfound, servererror, redirect
+//  Import modes (used by tests/rollback_check.php, they serve the lists that bin/tmdb-import.php reads):
+//    import           2 pages of 5 fixture titles (tmdb ids 99990001-99990010)
+//    importpage2fail  page 1 is fine, page 2 answers 500
+//    importbroken     the genre list is fine, every list page is broken JSON
 //  Every answer is labelled with the header "X-Test-Double: fake-tmdb".
 // ============================================================================================
 
@@ -50,7 +54,48 @@ function send(int $status, string $body, string $type = 'application/json'): voi
     echo $body;
 }
 
+// popular movies list for the importer: 2 pages x 5 titles. Fixture data, not real titles.
+function importList(string $mode, string $tmdbPath): void
+{
+    if ($tmdbPath === 'genre/movie/list') {
+        send(200, json_encode(['genres' => [['id' => 12, 'name' => 'Adventure']]]));
+        return;
+    }
+    if ($tmdbPath !== 'movie/popular') {
+        send(404, json_encode(['status_code' => 34, 'status_message' => 'The resource could not be found.']));
+        return;
+    }
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    if ($mode === 'importbroken') {
+        send(200, '{"page": 1, "results": [{"id": 99990001, "title": "Brok');
+        return;
+    }
+    if ($mode === 'importpage2fail' && $page === 2) {
+        send(500, json_encode(['status_code' => 11, 'status_message' => 'Internal error.']));
+        return;
+    }
+    $results = [];
+    for ($i = 1; $i <= 5; $i++) {
+        $id = 99990000 + ($page - 1) * 5 + $i;
+        $results[] = [
+            'id'           => $id,
+            'title'        => 'Fixture Title ' . $id,
+            'overview'     => 'Fixture data from the fake TMDB test double.',
+            'release_date' => '2001-01-0' . $i,
+            'poster_path'  => '/fixture-' . $id . '.jpg',
+            'genre_ids'    => [12],
+        ];
+    }
+    send(200, json_encode(['page' => $page, 'results' => $results, 'total_pages' => 2]));
+}
+
 switch ($mode) {
+    case 'import':
+    case 'importpage2fail':
+    case 'importbroken':
+        importList($mode, $tmdbPath);
+        break;
+
     case 'ok':                       // normal success
         send(200, json_encode(fixture($tmdbPath)));
         break;
