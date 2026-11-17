@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Errors;
 
+use PDOException;
 use RuntimeException;
 use Throwable;
 
@@ -72,6 +73,18 @@ class ApiException extends RuntimeException
     public static function conflict(string $message): self
     {
         return new self(409, $message);
+    }
+
+    // true when the database refused an INSERT because of a UNIQUE or PRIMARY key: MySQL/MariaDB answers with
+    // SQLSTATE 23000 and driver error 1062 ("Duplicate entry"). SQLSTATE 23000 alone is not enough: it also
+    // covers a missing parent row (1452) or a NULL in a required column (1048), which are not duplicates.
+    // Two identical requests at the same moment can both pass the "does it exist already?" check;
+    // this is how the controllers (and the ErrorHandler) recognize the one the database stopped.
+    public static function isDuplicateKey(Throwable $e): bool
+    {
+        return $e instanceof PDOException
+            && (string) $e->getCode() === '23000'
+            && (int) ($e->errorInfo[1] ?? 0) === 1062;
     }
 
     // 429: too many attempts; Retry-After tells the client how many seconds to wait

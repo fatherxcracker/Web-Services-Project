@@ -87,8 +87,8 @@ class AuthController
             $id = $this->users->create($username, $email, password_hash($password, PASSWORD_DEFAULT));
         } catch (PDOException $e) {
             // two registrations at the same moment can both pass the checks above;
-            // the UNIQUE keys stop the second one (error 1062), which is also a 409
-            if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+            // the UNIQUE keys stop the second one, which is also a 409
+            if (ApiException::isDuplicateKey($e)) {
                 throw ApiException::conflict('This email or username is already taken');
             }
             throw $e;

@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Auth\Auth;
 use App\Errors\ApiException;
 use App\Repositories\WatchlistRepository;
+use PDOException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -127,7 +128,16 @@ class WatchlistController
         }
 
         // 4. Insert, then return the new item with 201 + Location
-        $this->watchlist->add($userId, $movieId, $status);
+        try {
+            $this->watchlist->add($userId, $movieId, $status);
+        } catch (PDOException $e) {
+            // Two identical requests at the same moment can both pass the check above.
+            // The PRIMARY KEY (user_id, movie_id) stops the second one: also a 409, never a 500.
+            if (ApiException::isDuplicateKey($e)) {
+                throw new ApiException(409, "Movie $movieId is already on the watchlist of user $userId");
+            }
+            throw $e;
+        }
 
         return $this->json($response, $this->watchlist->findItem($userId, $movieId), 201)
             ->withHeader('Location', "/v1/users/$userId/watchlist/$movieId");
