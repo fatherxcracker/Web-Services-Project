@@ -97,6 +97,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── format_matrix.py     # every route in JSON, XML and YAML, success and error, against openapi.yaml
 │   ├── composite_check.php  # composite endpoint vs a fake TMDB: success, timeout, broken data, 429...
 │   ├── log_check.php        # safe logging: no tokens, passwords or keys in logs/app.log
+│   ├── concurrency_check.php # identical requests at the same moment: one 201, the rest 409, one row
 │   ├── requirements.txt     # Python packages for the contract check and the format matrix
 │   └── fake-tmdb/router.php # TEST DOUBLE: fake TMDB server with fixture data
 ├── composer.json            # dependencies + scripts: start, client, reset-db
@@ -177,6 +178,17 @@ on macOS/Linux use `cp` instead of `copy`.
    | `python tests/format_matrix.py` | `85 of 85 checks pass, 0 do not` |
    | `php tests/composite_check.php` | `11 of 11 scenarios behaved as expected ...` |
    | `php tests/log_check.php` | `RESULT: clean, nothing sensitive found` |
+   | `php tests/concurrency_check.php` | `61 passed, 0 failed` (needs the parallel server below) |
+
+   **Concurrency check.** `composer start` handles one request at a time, so two identical requests can never
+   overlap. To test the real race (both pass the "already exists?" check and only the database's UNIQUE key
+   stops the second one), start the API with parallel workers instead and run the check:
+   ```
+   PHP_CLI_SERVER_WORKERS=8 php -S localhost:8080 -t public      (macOS / Linux; on Windows use WAMPoon's Apache)
+   php tests/concurrency_check.php
+   ```
+   It sends 20 identical requests at once, 10 rounds, to register, review and add-to-watchlist: exactly one 201,
+   the rest 409, no 500, one row in the database.
 
    Run `php bin/db-reset.php` again before running the suites a second time (the contract check registers
    `contract_user` and blocks `sam` for the rate-limit test). The format matrix writes its results to

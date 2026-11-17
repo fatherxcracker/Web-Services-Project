@@ -128,8 +128,8 @@ class ReviewController
             $id = $this->reviews->create($movieId, $userId, $rating, trim($body));
         } catch (PDOException $e) {
             // Two identical requests at the same moment can both pass the check above.
-            // The UNIQUE key in the database stops the second one (MySQL/MariaDB error 1062): also a 409.
-            if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+            // The UNIQUE key in the database stops the second one: also a 409.
+            if (ApiException::isDuplicateKey($e)) {
                 throw new ApiException(409, $alreadyReviewed);
             }
             throw $e;

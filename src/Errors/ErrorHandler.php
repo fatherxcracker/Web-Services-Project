@@ -46,6 +46,12 @@ class ErrorHandler
         // set by RequestIdMiddleware; the fallback only matters if that middleware is ever removed
         $requestId = $request->getAttribute('requestId') ?? bin2hex(random_bytes(8));
 
+        // Safety net: a duplicate-key error nobody caught in a controller is a 409, never a 500.
+        // (The raw database message names the duplicate value, e.g. an email, so it is not logged or shown.)
+        if (ApiException::isDuplicateKey($e)) {
+            $e = ApiException::conflict('This item already exists');
+        }
+
         [$status, $message, $details] = $this->describe($request, $e);
         $this->log($request, $e, $status, $requestId);
 
