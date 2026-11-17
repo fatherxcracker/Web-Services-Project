@@ -98,6 +98,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── composite_check.php  # composite endpoint vs a fake TMDB: success, timeout, broken data, 429...
 │   ├── log_check.php        # safe logging: no tokens, passwords or keys in logs/app.log
 │   ├── concurrency_check.php # identical requests at the same moment: one 201, the rest 409, one row
+│   ├── rollback_check.php   # forced failures (movie DELETE, TMDB importer): nothing half-changed, row counts before/after
 │   ├── requirements.txt     # Python packages for the contract check and the format matrix
 │   └── fake-tmdb/router.php # TEST DOUBLE: fake TMDB server with fixture data
 ├── composer.json            # dependencies + scripts: start, client, reset-db
@@ -179,6 +180,7 @@ on macOS/Linux use `cp` instead of `copy`.
    | `php tests/composite_check.php` | `11 of 11 scenarios behaved as expected ...` |
    | `php tests/log_check.php` | `RESULT: clean, nothing sensitive found` |
    | `php tests/concurrency_check.php` | `61 passed, 0 failed` (needs the parallel server below) |
+   | `php tests/rollback_check.php` | `42 passed, 0 failed` |
 
    **Concurrency check.** `composer start` handles one request at a time, so two identical requests can never
    overlap. To test the real race (both pass the "already exists?" check and only the database's UNIQUE key
@@ -189,6 +191,12 @@ on macOS/Linux use `cp` instead of `copy`.
    ```
    It sends 20 identical requests at once, 10 rounds, to register, review and add-to-watchlist: exactly one 201,
    the rest 409, no 500, one row in the database.
+
+   **Rollback check.** `php tests/rollback_check.php` (with `composer start` running) forces failures with temporary
+   database triggers and proves that nothing is left half-changed: a movie DELETE that fails on its last step gives a
+   500 and keeps the movie, its reviews and its watchlist entries; rejected writes change no row; the TMDB importer
+   (against the fake TMDB) undoes a page that fails and can be run again safely. It adds and removes its own test rows and
+   writes the row counts to `docs/evidence/rollback_check.md`. What is safe to retry: [docs/TRANSACTIONS.md](docs/TRANSACTIONS.md).
 
    Run `php bin/db-reset.php` again before running the suites a second time (the contract check registers
    `contract_user` and blocks `sam` for the rate-limit test). The format matrix writes its results to
@@ -444,7 +452,7 @@ It ends with `50 responses match the contract, 0 do not` (exit code 0). It leave
 
 ## Composite check (fake TMDB)
 
-`tests/composite_check.php` shows how `GET /v1/movies/{id}/details` handles TMDB succeeding, being slow, sending broken data or refusing. It runs the API against **`tests/fake-tmdb/router.php`, a test double**: a small fake TMDB server with fixture data (nothing comes from the real TMDB), whose behaviour is picked by the URL (`ok`, `slow`, `malformed`, `wrongshape`, `oversized`, `quota`, `unauthorized`, `notfound`, `servererror`, `redirect`).
+`tests/composite_check.php` shows how `GET /v1/movies/{id}/details` handles TMDB succeeding, being slow, sending broken data or refusing. It runs the API against **`tests/fake-tmdb/router.php`, a test double**: a small fake TMDB server with fixture data (nothing comes from the real TMDB), whose behaviour is picked by the URL (`ok`, `slow`, `malformed`, `wrongshape`, `oversized`, `quota`, `unauthorized`, `notfound`, `servererror`, `redirect`; `tests/rollback_check.php` also uses `import`, `importpage2fail` and `importbroken` for the importer's list pages).
 
 With MariaDB running and the database seeded (it starts its own servers on ports 8765 and 8091, so `composer start` can stay running):
 

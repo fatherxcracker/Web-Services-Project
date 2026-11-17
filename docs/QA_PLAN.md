@@ -109,10 +109,11 @@ A test **passes** only when the status code, the response body **and** (for writ
 | INT-01 | Second review of the same movie by the same user | 409, one row in the database | A |
 | INT-02 | Add a movie already on the watchlist | 409 | A |
 | INT-03 | Two identical requests at the same moment (two terminals) | one 201, one 409, exactly one row | M |
-| INT-04 | Delete a movie that has reviews and watchlist entries | 204; all three tables cleaned up | M |
-| INT-05 | Force a failure halfway through a movie delete | rollback: reviews and watchlist rows still there | M |
-| INT-06 | Rejected writes (422, 403, 409) | row counts before and after are identical | M |
+| INT-04 | Delete a movie that has reviews and watchlist entries | 204; all three tables cleaned up; repeating the DELETE gives 404 | A (`php tests/rollback_check.php`) |
+| INT-05 | Force a failure halfway through a movie delete (temporary database trigger) | 500 with no database text; reviews, watchlist rows and the movie still there; every table identical | A (`php tests/rollback_check.php`) |
+| INT-06 | Rejected writes (400, 401, 403, 404, 409, 415, 422) | row counts and a fingerprint of every row identical before and after | A (`php tests/rollback_check.php`) |
 | INT-07 | Migrations 002 and 003 run twice on an existing database | no errors, no data lost | M |
+| INT-08 | TMDB importer: database failure in the middle of a page; TMDB failing on page 2; broken TMDB data; running it again | failed page leaves nothing (inserts and updates undone); earlier pages kept; no duplicates on retry | A (`php tests/rollback_check.php`, fake TMDB) |
 
 ### 4.5 Composition (TMDB)
 
