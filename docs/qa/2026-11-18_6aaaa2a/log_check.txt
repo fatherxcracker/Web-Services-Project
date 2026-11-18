@@ -1,0 +1,32 @@
+Safe-logging check, 2026-11-18T02:40:24+00:00
+
+1. Search logs/app.log (2735 lines)
+   [ok]   the word "Bearer": 0 lines
+   [ok]   the word "password": 0 lines
+   [ok]   the word "api_key": 0 lines
+   [ok]   a 64-character hex token: 0 lines
+   [ok]   demo password rita-demo-2026: 0 lines
+   [ok]   demo password pat-demo-2026: 0 lines
+   [ok]   demo password sam-demo-2026: 0 lines
+   [ok]   demo password admin-demo-2026: 0 lines
+   [ok]   the TMDB API key (value from config.local.php): 0 lines
+   [ok]   the database password (value from config.local.php): 0 lines
+
+2. AUTH lines (user ids only)
+   login ok       47 e.g. [6b61ebd36f067c6b] AUTH login ok user=2
+   login failed   28 e.g. [d5d6e1364adcba28] AUTH login failed user=3
+   logout         10 e.g. [f8f71ed95ac3b6b0] AUTH logout user=3
+   401            53 e.g. [598d4bdd5fbba6b3] AUTH 401 (no token) POST /v1/movies
+   403            53 e.g. [690765e7a4af90dd] AUTH 403 user=2 POST /v1/movies
+   429             7 e.g. [c0b03c8686e97cd4] AUTH 429 (no token) POST /v1/auth/login
+
+3. Production settings
+   [ok]   display_errors = 0 (public/index.php)
+   [ok]   no arguments in stack traces (public/index.php)
+   [ok]   Slim error details off (addErrorMiddleware(false, ...))
+   [ok]   POST /v1/auth/login -> 400, standard error body, no PHP internals
+   [ok]   GET /v1/movies/abc -> 404, standard error body, no PHP internals
+   [ok]   GET /v1/nothing-here -> 404, standard error body, no PHP internals
+   [ok]   GET /v1/movies?sort=director -> 422, standard error body, no PHP internals
+
+RESULT: clean, nothing sensitive found

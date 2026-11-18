@@ -1,0 +1,104 @@
+
+== reads: success ==
+OK   200 GET    /v1/movies                             list
+OK   200 GET    /v1/movies/{id}                        item
+OK   200 GET    /v1/movies/{id}/details                details (composite)
+OK   200 GET    /v1/movies/{id}/reviews                reviews list
+OK   200 GET    /v1/reviews/{reviewId}                 review item
+OK   200 GET    /v1/auth/me                            me
+OK   200 GET    /v1/users/{userId}/watchlist           watchlist (users)
+OK   200 GET    /v1/me/watchlist                       watchlist (me)
+OK   200 GET    /v1/users/{userId}/watchlist/{movieId} watchlist item (users)
+OK   200 GET    /v1/me/watchlist/{movieId}             watchlist item (me)
+
+== writes: success ==
+OK   201 POST   /v1/auth/register                      register
+OK   200 POST   /v1/auth/login                         login
+OK   204 POST   /v1/auth/logout                        logout
+OK   201 POST   /v1/movies                             movie create
+OK   200 PUT    /v1/movies/{id}                        movie update
+OK   204 DELETE /v1/movies/{id}                        movie delete
+OK   201 POST   /v1/movies/{id}/reviews                review create
+OK   200 PUT    /v1/reviews/{reviewId}                 review update
+OK   204 DELETE /v1/reviews/{reviewId}                 review delete
+OK   201 POST   /v1/me/watchlist                       watchlist add (me)
+OK   201 POST   /v1/users/{userId}/watchlist           watchlist add (users)
+OK   200 PUT    /v1/me/watchlist/{movieId}             watchlist update (me)
+OK   200 PUT    /v1/users/{userId}/watchlist/{movieId} watchlist update (users)
+OK   204 DELETE /v1/me/watchlist/{movieId}             watchlist remove (me)
+OK   204 DELETE /v1/users/{userId}/watchlist/{movieId} watchlist remove (users)
+
+== errors ==
+OK   400 POST   /v1/movies                             400 broken JSON
+OK   401 GET    /v1/auth/me                            401 no token
+OK   401 POST   /v1/auth/login                         401 wrong password
+OK   403 POST   /v1/movies                             403 normal user adds a movie
+OK   403 PUT    /v1/reviews/{reviewId}                 403 other user's review
+OK   403 GET    /v1/users/{userId}/watchlist           403 other user's watchlist
+OK   404 GET    /v1/movies/{id}                        404 movie
+OK   404 GET    /v1/movies/{id}/details                404 details
+OK   404 GET    /v1/reviews/{reviewId}                 404 review
+OK   404 GET    /v1/me/watchlist/{movieId}             404 watchlist item
+OK   409 POST   /v1/movies/{id}/reviews                409 review twice
+OK   409 POST   /v1/me/watchlist                       409 on the watchlist twice
+OK   409 POST   /v1/auth/register                      409 register duplicate
+OK   415 POST   /v1/movies                             415 wrong Content-Type
+OK   422 POST   /v1/movies                             422 invalid movie
+OK   422 GET    /v1/movies                             422 invalid query
+OK   422 POST   /v1/auth/register                      422 invalid register
+OK   429 POST   /v1/auth/login                         429 too many logins
+OK   406 GET    /v1/movies/{id}                      Accept: text/csv
+OK   406 GET    /v1/movies/{id}                      Accept: application/xml;q=0, text/csv
+
+== request bodies: JSON and XML give the same result, YAML gives 415 ==
+OK   201 in     /v1/auth/register                      register
+OK   200 in     /v1/auth/login                         login
+OK   201 in     /v1/movies                             movie create
+OK   200 in     /v1/movies/{id}                        movie update
+OK   201 in     /v1/movies/{id}/reviews                review create
+OK   200 in     /v1/reviews/{reviewId}                 review update
+OK   201 in     /v1/me/watchlist                       watchlist add (me)
+OK   201 in     /v1/users/{userId}/watchlist           watchlist add (users)
+OK   200 in     /v1/me/watchlist/{movieId}             watchlist update (me)
+OK   200 in     /v1/users/{userId}/watchlist/{movieId} watchlist update (users)
+
+== Accept header rules (docs/FORMATS.md) ==
+OK   200 Accept: None                                                           -> application/json
+OK   200 Accept: application/json                                               -> application/json
+OK   200 Accept: application/xml                                                -> application/xml
+OK   200 Accept: text/xml                                                       -> application/xml
+OK   200 Accept: application/yaml                                               -> application/yaml
+OK   200 Accept: text/yaml                                                      -> application/yaml
+OK   200 Accept: application/x-yaml                                             -> application/yaml
+OK   200 Accept: */*                                                            -> application/json
+OK   200 Accept: application/*                                                  -> application/json
+OK   200 Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8 -> application/json
+OK   200 Accept: application/json;q=0.5, application/yaml                       -> application/yaml
+OK   200 Accept: application/json;q=0, application/xml                          -> application/xml
+
+== Content-Type rules for request bodies (docs/FORMATS.md) ==
+OK   422 Content-Type: application/json                   -> expected 422
+OK   422 Content-Type: application/json; charset=utf-8    -> expected 422
+OK   422 Content-Type: application/xml                    -> expected 422
+OK   422 Content-Type: text/xml                           -> expected 422
+OK   415 Content-Type: application/yaml                   -> expected 415
+OK   415 Content-Type: text/plain                         -> expected 415
+OK   415 Content-Type: None                               -> expected 415
+OK   200 GET with Content-Type text/plain is not checked
+
+== XML request body rules (docs/FORMATS.md) ==
+OK   201 flat fields, nil="true" is null
+OK   201 title "1984" stays text, releaseYear becomes a number
+OK   201 any root name works
+OK   422 releaseYear "abc" gives the normal 422
+OK   400 nested fields: 400
+OK   400 repeated fields: 400
+OK   400 broken XML: 400
+OK   400 DOCTYPE / entity (XXE): 400
+OK   400 more than 64 KB: 400
+
+== tricky text: YAML and XML must give back exactly what JSON gives ==
+OK   16 awkward titles round-trip in YAML and XML
+
+85 of 85 checks pass, 0 do not
+Wrote /Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/docs/qa/2026-11-18_6aaaa2a/format_matrix/format_matrix.md and /Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/docs/qa/2026-11-18_6aaaa2a/format_matrix/format_matrix_responses.jsonl

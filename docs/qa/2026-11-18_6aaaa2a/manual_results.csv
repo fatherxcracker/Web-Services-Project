@@ -1,0 +1,5 @@
+id,result,date,tester,defect,note
+UI-01,PASS,2026-11-17,Deven,,guest sees list and movie page; no review form
+UI-02,PASS,2026-11-17,Deven,,review saved; watchlist and status changed; logged out (UI-02.png / 02.2 / 02.3)
+UI-03,PASS,2026-11-17,Deven,,Sam got 403 FORBIDDEN on Pat's review; review unchanged (UI-03.png / 03.1)
+UI-04,PASS,2026-11-17,Deven,,add and edit worked; OPTIONS preflight returned 204 (UI-04.png)

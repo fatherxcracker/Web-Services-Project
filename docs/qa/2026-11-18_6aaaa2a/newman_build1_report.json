@@ -1,0 +1,6518 @@
+{
+  "collection": {
+    "item": [
+      {
+        "id": "5c16b5f8-76c3-4e59-80ae-5cf9441f4755",
+        "name": "1. Build 1 regression (item GET, list GET)",
+        "item": [
+          {
+            "id": "794d4592-3a52-4797-9d0a-6ef2f6e4080b",
+            "name": "GET movie 1",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "1"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "f595e9a8-840b-4004-b59c-29f06d9ea2d7",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('is movie 1', () => pm.expect(json.id).to.eql(1));",
+                    "pm.test('has title', () => pm.expect(json.title).to.be.a('string'));"
+                  ],
+                  "_lastExecutionId": "44ea5fe8-9b63-4589-ab3b-2cb0d958d933"
+                }
+              }
+            ]
+          },
+          {
+            "id": "68104ea2-b23b-4ac9-811b-561dbedb4e01",
+            "name": "GET movie 9999 (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "9999"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "93126a2f-d5ad-4517-9a4f-41ee7ddf5de2",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                    "const json = pm.response.json();",
+                    "pm.test('structured error with request id', () => { pm.expect(json.error.status).to.eql(404); pm.expect(json.error.requestId).to.eql(pm.response.headers.get('X-Request-Id')); });"
+                  ],
+                  "_lastExecutionId": "f0b0ac37-5efc-42b7-b672-26bfd97dec2a"
+                }
+              }
+            ]
+          },
+          {
+            "id": "e6be001b-b340-493a-8f21-946779332bba",
+            "name": "GET movie list",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "331fd700-216f-4cda-ba14-24d60f77f16d",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('envelope', () => { pm.expect(json.data).to.be.an('array'); pm.expect(json.metadata).to.include.keys('page', 'limit', 'totalItems', 'totalPages'); });"
+                  ],
+                  "_lastExecutionId": "96b53f9c-c837-4a46-ae06-c41bbe71710a"
+                }
+              }
+            ]
+          }
+        ],
+        "event": []
+      },
+      {
+        "id": "5993f7e4-3481-42ad-92bc-12843631fa99",
+        "name": "2. Collection: filter, sort, pagination",
+        "item": [
+          {
+            "id": "259a7b5e-6694-43e3-9322-e4fdec2c94c5",
+            "name": "Filtered page (genre=Crime, page 2)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [
+                  {
+                    "key": "genre",
+                    "value": "Crime"
+                  },
+                  {
+                    "key": "limit",
+                    "value": "2"
+                  },
+                  {
+                    "key": "page",
+                    "value": "2"
+                  }
+                ],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "b2167ac6-56aa-4869-b937-be2bca65f9cc",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('page 2, at most 2 rows', () => { pm.expect(json.metadata.page).to.eql(2); pm.expect(json.data.length).to.be.at.most(2); });",
+                    "pm.test('links keep the filter', () => { const l = json.links.prev || json.links.next || json.links.first; pm.expect(l).to.include('genre=Crime'); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "0fe8f920-fbc8-46f1-8174-1389d1deaac0",
+            "name": "Past the last page (200, empty)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [
+                  {
+                    "key": "page",
+                    "value": "9999"
+                  }
+                ],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "bb778ba4-368e-4b99-b09d-26b8b9138585",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('empty data, not an error', () => pm.expect(json.data).to.eql([]));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "cbac9470-10e5-47c8-b70e-813c770e001a",
+            "name": "Sorted by rating desc",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [
+                  {
+                    "key": "sort",
+                    "value": "rating"
+                  },
+                  {
+                    "key": "order",
+                    "value": "desc"
+                  }
+                ],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "397c3ad4-1153-48ad-b61d-a68598ce3114",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "119602d7-120d-4d6c-abdf-6dc3d34346f9",
+            "name": "Invalid filter (type=cartoon)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [
+                  {
+                    "key": "type",
+                    "value": "cartoon"
+                  }
+                ],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "2ddb0280-a8ff-4cef-9440-2cc4fac30f2c",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                    "const json = pm.response.json();",
+                    "pm.test('error shape with field details', () => { pm.expect(json.error.code).to.eql('VALIDATION_FAILED'); pm.expect(json.error.details).to.be.an('array').that.is.not.empty; pm.expect(json.error.details[0]).to.have.keys('field', 'message'); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "8cfe7c66-5214-4a77-9f7a-bc2d67f0a5dd",
+            "name": "Invalid sort (sort=director)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [
+                  {
+                    "key": "sort",
+                    "value": "director"
+                  }
+                ],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "87cd1fd5-fa7c-4e9f-b63e-732d225b6014",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                    "const json = pm.response.json();",
+                    "pm.test('error shape with field details', () => { pm.expect(json.error.code).to.eql('VALIDATION_FAILED'); pm.expect(json.error.details).to.be.an('array').that.is.not.empty; pm.expect(json.error.details[0]).to.have.keys('field', 'message'); });"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "event": []
+      },
+      {
+        "id": "d6cb1d96-2cd2-4b1a-91a5-6c129dbdbd9a",
+        "name": "3. Movies: create and update",
+        "item": [
+          {
+            "id": "50d47d10-d462-42d3-b90e-662181d91958",
+            "name": "POST movie (201 + Location)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"Postman Test Movie\",\"type\":\"movie\",\"releaseYear\":1995,\"runtimeMinutes\":120}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "e663826c-86f1-4561-901b-3ce46179411a",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                    "const json = pm.response.json();",
+                    "pm.test('Location header', () => pm.expect(pm.response.headers.get('Location')).to.eql('/v1/movies/' + json.id));",
+                    "pm.collectionVariables.set('movieId', json.id);"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "2d6062ee-0be4-4c45-9b91-23ff6d778e75",
+            "name": "POST invalid movie (422)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"\",\"type\":\"film\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "95f65b7b-aaf9-4a18-9b1c-652e2ead61b6",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                    "const json = pm.response.json();",
+                    "pm.test('error shape with field details', () => { pm.expect(json.error.code).to.eql('VALIDATION_FAILED'); pm.expect(json.error.details).to.be.an('array').that.is.not.empty; pm.expect(json.error.details[0]).to.have.keys('field', 'message'); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "72202dfc-32c0-421b-8d8d-df134649e24c",
+            "name": "PUT movie (200)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"Postman Test Movie\",\"type\":\"movie\",\"releaseYear\":1995,\"runtimeMinutes\":170}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "81f16dc7-6004-4c5e-bd41-7f13c5045477",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('updated', () => pm.expect(json.runtimeMinutes).to.eql(170));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "ea3accf9-65c2-4e94-824b-030ef1868cd5",
+            "name": "PUT unknown movie (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "9999"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"X\",\"type\":\"movie\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "1c7f9f57-2f0a-48a6-bfb4-446854efd1c7",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "event": []
+      },
+      {
+        "id": "b64523af-7ac5-4cc3-b10a-3c819c1e2cbd",
+        "name": "4. Reviews (on the test movie)",
+        "item": [
+          {
+            "id": "0a1a36f8-e1ae-4cb0-a9cb-1fcb2d7d9c47",
+            "name": "GET reviews of movie 1 (paginated)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "1",
+                  "reviews"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [
+                  {
+                    "key": "limit",
+                    "value": "2"
+                  },
+                  {
+                    "key": "minRating",
+                    "value": "1"
+                  }
+                ],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "6cea51b0-9e0c-4e72-914e-87db9268cd68",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('envelope and at most 2 rows', () => { pm.expect(json.metadata.limit).to.eql(2); pm.expect(json.data.length).to.be.at.most(2); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "0770c776-30f1-4320-8cf5-1e111a52e2c2",
+            "name": "GET reviews, invalid minRating (422)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "1",
+                  "reviews"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [
+                  {
+                    "key": "minRating",
+                    "value": "15"
+                  }
+                ],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "211afc54-aad0-4176-9d0c-bafb2b818df4",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                    "const json = pm.response.json();",
+                    "pm.test('error shape with field details', () => { pm.expect(json.error.code).to.eql('VALIDATION_FAILED'); pm.expect(json.error.details).to.be.an('array').that.is.not.empty; pm.expect(json.error.details[0]).to.have.keys('field', 'message'); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "4d46c341-9036-436e-8bf7-1573842d9fb0",
+            "name": "GET reviews of unknown movie (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "9999",
+                  "reviews"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "c468551f-b47c-460a-9e52-e1d8a97be77c",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "4b2c2def-f8aa-4501-8d8c-139000045372",
+            "name": "POST review (201 + Location)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}",
+                  "reviews"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":8,\"body\":\"Postman test review\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "402e5a18-aec7-4ff6-b218-8c55464d5635",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                    "const json = pm.response.json();",
+                    "pm.test('Location header', () => pm.expect(pm.response.headers.get('Location')).to.eql('/v1/reviews/' + json.id));",
+                    "pm.collectionVariables.set('reviewId', json.id);"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "f28c1dd7-845a-4f8d-8bc8-5f2e279ce0c8",
+            "name": "POST same review again (409)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}",
+                  "reviews"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":8,\"body\":\"Postman test review\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "1895623d-34c8-4507-b42f-d8f72d284f47",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                    "const json = pm.response.json();",
+                    "pm.test('conflict error', () => pm.expect(json.error.code).to.eql('CONFLICT'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "b99f6eaf-5559-4f03-be2d-967c0ecd7a4f",
+            "name": "POST invalid review (422)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}",
+                  "reviews"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":15,\"body\":\"\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "9863c62f-131c-4bdc-9000-5d0c27bd5c41",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                    "const json = pm.response.json();",
+                    "pm.test('error shape with field details', () => { pm.expect(json.error.code).to.eql('VALIDATION_FAILED'); pm.expect(json.error.details).to.be.an('array').that.is.not.empty; pm.expect(json.error.details[0]).to.have.keys('field', 'message'); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "478ad539-6e46-4ccf-be97-c81d0c1c9c7c",
+            "name": "PUT review (200)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{reviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":9,\"body\":\"Postman test review, edited\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "781a454d-8341-458d-b679-c9c54d914922",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('rating changed', () => pm.expect(json.rating).to.eql(9));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "c477fb1b-0c89-41a0-aca9-21ebc31414c3",
+            "name": "PUT invalid review (422)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{reviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":0,\"body\":\"\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "f0a2e8eb-2caa-403e-a68e-1110cbd11f4c",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                    "const json = pm.response.json();",
+                    "pm.test('error shape with field details', () => { pm.expect(json.error.code).to.eql('VALIDATION_FAILED'); pm.expect(json.error.details).to.be.an('array').that.is.not.empty; pm.expect(json.error.details[0]).to.have.keys('field', 'message'); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "b9813d86-9b2e-40c5-8c52-797ffe2bfe56",
+            "name": "DELETE review (204)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{reviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "e3f8da41-984b-42b4-96f8-e460a2b14b81",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 204', () => pm.response.to.have.status(204));",
+                    "pm.test('no body', () => pm.expect(pm.response.text()).to.eql(''));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "c71faf04-0278-468a-acd6-b3c17843602e",
+            "name": "DELETE review again (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{reviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "3a737492-9928-4976-8bd9-033d12fc3353",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "event": []
+      },
+      {
+        "id": "32007d60-2007-4394-a429-f0fb712b7f08",
+        "name": "5. Watchlist (user 1, on the test movie)",
+        "item": [
+          {
+            "id": "23fea59e-329e-4f6d-a3b1-111e4882d80a",
+            "name": "GET watchlist of user 1",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "1",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "631db8f3-b7d7-49ec-8730-3d4c24d46036",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('envelope', () => pm.expect(json.data).to.be.an('array'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "a1a4062e-d01c-41e3-899e-e00f74c570b0",
+            "name": "GET watchlist, invalid status filter (422)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "1",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [
+                  {
+                    "key": "status",
+                    "value": "done"
+                  }
+                ],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "bd77f405-1d2f-4900-915d-e7ea92a938f2",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                    "const json = pm.response.json();",
+                    "pm.test('error shape with field details', () => { pm.expect(json.error.code).to.eql('VALIDATION_FAILED'); pm.expect(json.error.details).to.be.an('array').that.is.not.empty; pm.expect(json.error.details[0]).to.have.keys('field', 'message'); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "7c6959eb-a833-4977-8034-14de8d8e11b7",
+            "name": "GET watchlist of unknown user (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "9999",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "7296c01e-bed4-4275-b528-d74b88553f20",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "e7d4b262-13a5-4405-9412-e6d1b8b7fbee",
+            "name": "POST add to watchlist (201)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "1",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"movieId\":{{movieId}},\"status\":\"planned\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "5e54a000-992b-4bb0-8bdb-7c7fd5a2632a",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                    "const json = pm.response.json();",
+                    "pm.test('defaults and fields', () => { pm.expect(json.status).to.eql('planned'); pm.expect(json.movieId).to.eql(Number(pm.collectionVariables.get('movieId'))); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "49fce502-d597-4357-b76f-f0fe88adc2dc",
+            "name": "POST same movie again (409)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "1",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"movieId\":{{movieId}}}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "f7dda3c6-dac2-4cc5-963f-6049d7c2a314",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                    "const json = pm.response.json();",
+                    "pm.test('conflict error', () => pm.expect(json.error.status).to.eql(409));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "390d9382-a7ec-436c-85b1-c6bdd64f7207",
+            "name": "POST invalid status (422)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "1",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"movieId\":999999,\"status\":\"done\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "340a2629-747c-4912-bcb9-74e57c6f6bde",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                    "const json = pm.response.json();",
+                    "pm.test('error shape with field details', () => { pm.expect(json.error.code).to.eql('VALIDATION_FAILED'); pm.expect(json.error.details).to.be.an('array').that.is.not.empty; pm.expect(json.error.details[0]).to.have.keys('field', 'message'); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "e68e4be0-d278-44cb-bb5d-b1cd8874d35e",
+            "name": "PUT status (200)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "1",
+                  "watchlist",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"status\":\"watched\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "dc2fb21a-a117-448a-9d7f-31c7abb67cbd",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('status changed', () => pm.expect(json.status).to.eql('watched'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "9d8b047b-14e6-40b5-8dc0-26eb0bd98611",
+            "name": "GET one watchlist item",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "1",
+                  "watchlist",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "710c183e-11d0-4b6b-8b77-73632ab77338",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "d314834c-8fc7-4eeb-9342-74c72edd3296",
+            "name": "DELETE watchlist item (204)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "1",
+                  "watchlist",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "2b49eac6-7cd5-45f1-b713-f75e3c6af38d",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "2b821acd-1bf4-4897-88c7-7d9b72bd880e",
+            "name": "DELETE watchlist item again (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "1",
+                  "watchlist",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "82ba6e33-e65c-4c3f-9f13-53b970a4e044",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "event": []
+      },
+      {
+        "id": "57cc483a-498d-4a01-beaf-0351df584f92",
+        "name": "6. Composite resource",
+        "item": [
+          {
+            "id": "e1a9c67a-bfa4-4fa7-b373-ccec02f0dedc",
+            "name": "GET movie 1 details",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "1",
+                  "details"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "2a25e48f-a231-4b47-b961-4ca56227d3a0",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const json = pm.response.json();",
+                    "pm.test('our data always present', () => { pm.expect(json.movie.id).to.eql(1); pm.expect(json.reviews.latest).to.be.an('array'); });",
+                    "pm.test('TMDB part is ok or a controlled failure', () => pm.expect(['ok', 'unavailable']).to.include(json.tmdb.status));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "9ca79ff3-7bcf-4653-b135-55844f7e96b9",
+            "name": "GET unknown movie details (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "9999",
+                  "details"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "c9fdf868-2fa6-4508-b6d1-8b2b829c4c60",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "event": []
+      },
+      {
+        "id": "7b00eb6d-7dab-4793-a20b-3e7a47c00e2a",
+        "name": "7. Representation, negotiation, error policy",
+        "item": [
+          {
+            "id": "a139c448-b15a-4753-a54e-561c46618424",
+            "name": "GET movie 1 as XML",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "1"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Accept",
+                  "value": "application/xml"
+                }
+              ],
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "9040c684-886f-40a1-8e09-5f64c659722a",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "pm.test('XML content type', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('xml'));",
+                    "pm.test('has the title element', () => pm.expect(pm.response.text()).to.include('<title>'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "23e8314a-cc00-4ae3-8206-665cf657c955",
+            "name": "GET with unsupported Accept (406)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "1"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Accept",
+                  "value": "application/pdf"
+                }
+              ],
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "e39ced4c-1ef9-4030-bad6-7f3d52a08ea2",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 406', () => pm.response.to.have.status(406));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "d0fccaed-ee7c-4134-8105-099cfd966bf5",
+            "name": "POST with wrong Content-Type (415)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "title=x"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "88f09992-33d4-4a48-ba64-960f4d8123c6",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 415', () => pm.response.to.have.status(415));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "32264a95-ca75-49dd-9de4-704c10773336",
+            "name": "POST broken JSON (400)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\": "
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "dd9e1f0a-11d0-40df-9ffd-f5dc70f00cd4",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                    "const json = pm.response.json();",
+                    "pm.test('structured error', () => pm.expect(json.error.status).to.eql(400));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "217b1636-d08b-45b1-a3e4-16466504cb61",
+            "name": "Preflight OPTIONS from the allowed origin (204)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "1"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Origin",
+                  "value": "http://localhost:5500"
+                },
+                {
+                  "key": "Access-Control-Request-Method",
+                  "value": "DELETE"
+                }
+              ],
+              "method": "OPTIONS"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "651ddeb8-9406-47de-8231-7c25fe5b543d",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 204', () => pm.response.to.have.status(204));",
+                    "pm.test('CORS headers', () => { pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('http://localhost:5500'); pm.expect(pm.response.headers.get('Access-Control-Allow-Methods')).to.include('DELETE'); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "1bfe0cab-9d29-48a7-b784-da26aa322dda",
+            "name": "Preflight from another origin (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "1"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Origin",
+                  "value": "http://evil.example"
+                },
+                {
+                  "key": "Access-Control-Request-Method",
+                  "value": "DELETE"
+                }
+              ],
+              "method": "OPTIONS"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "b02a324b-83a7-4961-88c7-a2e09d6cdad6",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "event": []
+      },
+      {
+        "id": "d03888e5-2104-45e9-8e15-a4f5131b8450",
+        "name": "8. Security (Build 3): guest, bad token, wrong role, other user, owner, admin, login",
+        "description": {
+          "content": "Every case answers with the right 401, 403, 409, 429 or 2xx, and each denial is followed by a GET that proves nothing changed. Requests named \"Guest:\" are sent without any Authorization header; requests named Pat:, Sam:, Rita: or Admin: are sent as that demo user (the collection script logs in). Uses the test movie from folder 3. Seed users: 1 rita (curator), 2 pat, 3 sam, 4 admin. The rate-limit requests use an email nobody owns, so no demo account is locked.",
+          "type": "text/plain"
+        },
+        "item": [
+          {
+            "id": "538c3dfe-7d7b-44f0-a83c-bc13ef3a68e3",
+            "name": "Guest: POST /v1/movies (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"Postman security movie\",\"type\":\"movie\",\"releaseYear\":2024}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "49854d5c-b179-4666-a1b3-00cc65eb297b",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "19343cb9-887b-4865-ac64-47803e0e1f32",
+            "name": "Guest: PUT /v1/movies/{id} (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"Postman security movie\",\"type\":\"movie\",\"releaseYear\":2024}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "3d2867bf-2b9b-4279-bf9e-eb4cb9563153",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "99ed656c-f128-4d84-a4d9-5780973bc9ae",
+            "name": "Guest: DELETE /v1/movies/{id} (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "c17ff3c3-9d01-453f-b8a1-dc2b35b7e60b",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "1525c95a-f325-4dce-981c-1c10a4592477",
+            "name": "Guest: POST review (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}",
+                  "reviews"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":6,\"body\":\"Security review\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "febb0660-28dd-4e6f-aee7-9d3874a34ae1",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "c4cdb6c4-9470-4cc3-899f-ce490d6af064",
+            "name": "Guest: PUT /v1/reviews/1 (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "1"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":6,\"body\":\"Security review\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "56a20d58-f4b6-4fcd-a501-3b2789890b67",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "5f2674b5-e508-4b4a-b2b3-4870c98e8868",
+            "name": "Guest: DELETE /v1/reviews/1 (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "1"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "4cf6bb9d-82c3-4f49-90d5-bb789843537e",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "860cb637-31c4-4b48-b9b2-ff0ad99316f0",
+            "name": "Guest: GET /v1/me/watchlist (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "me",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "afdda799-4273-4a96-84b0-f1f45047c0f7",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "5f2bcb9d-7452-4f98-979d-132fa5487e6a",
+            "name": "Guest: GET /v1/users/2/watchlist (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "2",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "f4d0de73-93a3-43ea-9040-9d57adac30a1",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "61cff870-fc1c-4dc4-9b20-d994243c36cc",
+            "name": "Guest: POST /v1/users/2/watchlist (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "2",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"movieId\":1,\"status\":\"planned\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "be43264e-3ddd-4592-89e6-9c2a415e7ec3",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "24531eb1-3565-4739-b2a5-279aa68738a8",
+            "name": "Guest: GET /v1/auth/me (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "me"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "d63502f6-b337-4384-b64e-942313bb5658",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));",
+                    "pm.test('WWW-Authenticate header is sent', () => pm.response.to.have.header('WWW-Authenticate'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "64d5e6e4-102a-460b-9d08-ee24c817d1ee",
+            "name": "Guest: POST /v1/auth/logout (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "logout"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "POST"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "0a1bb614-3bd1-4b58-adb2-eb7925dcc456",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "3e577763-145b-4ae2-b79f-ba2c9d5524c7",
+            "name": "Bad token: GET /v1/auth/me (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "me"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Authorization",
+                  "value": "Bearer not-a-real-token"
+                }
+              ],
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "78b0fd69-3c75-445e-8398-71d8aacffd67",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "aa768f1e-b0aa-47c1-aeff-58165df6783d",
+            "name": "Bad token: POST /v1/movies (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Authorization",
+                  "value": "Bearer not-a-real-token"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"Postman security movie\",\"type\":\"movie\",\"releaseYear\":2024}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "b7588db2-8c2b-44b5-a7ee-78dc06f226b6",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "4d591758-2453-478b-bb31-2d727e653c2e",
+            "name": "Malformed header: Basic instead of Bearer (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "me"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Authorization",
+                  "value": "Basic cGF0OnBhdA=="
+                }
+              ],
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "2ac47f6c-9f10-4302-98d2-b8a9ec88dfdc",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "8f213085-2f91-4470-899d-198f138fdeb2",
+            "name": "Bad token on a PUBLIC route: GET movie 1 (200, treated as guest)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "1"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Authorization",
+                  "value": "Bearer not-a-real-token"
+                }
+              ],
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "5e9638dd-e6dc-4b1f-9722-9b1e0b2eae0d",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "10631ebd-1c2b-4784-bc88-e7a92c4b60b5",
+            "name": "Pat (level 1): POST /v1/movies (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"Postman security movie\",\"type\":\"movie\",\"releaseYear\":2024}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "93eccb1e-324b-4fd2-9a30-5c57f09dd9f3",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "2b9f546b-13be-492c-9e05-6589e43e8b74",
+            "name": "Sam (level 2): POST /v1/movies (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"Postman security movie\",\"type\":\"movie\",\"releaseYear\":2024}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "1cce81e6-8729-4ad2-9336-5e1f3823cd79",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "c686cec9-1cd2-42c6-98e7-00964b99e310",
+            "name": "Pat: PUT /v1/movies/{id} (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"title\":\"Postman security movie\",\"type\":\"movie\",\"releaseYear\":2024,\"genre\":\"Hacked\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "e91b88d7-e1ed-4e77-9e18-16af1d170702",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "eced67f0-61cb-4dc0-9514-e0bdaf4e7f69",
+            "name": "Pat: DELETE /v1/movies/{id} (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "636093a2-29ff-41b5-bf38-6731f29cb1c7",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "a41ee3de-afda-4079-9fed-f11e191d6107",
+            "name": "Rita (curator): DELETE /v1/movies/{id} (403, admins only)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "f7a86c88-7a33-429a-b7d3-ec19b2e99d38",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "943c3756-8c0e-4fbb-aa8d-5c4df47ba4c9",
+            "name": "Nothing changed: GET the movie (200, genre not \"Hacked\")",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "d6c93456-86c3-4f9a-bb84-3175fae3df96",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "pm.test('the movie is unchanged', () => pm.expect(pm.response.json().genre).to.not.eql('Hacked'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "3b5bad6c-5525-4c61-8ddf-6fcb1fad673a",
+            "name": "Pat: POST review with someone else's userId in the body (201, author = token)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}",
+                  "reviews"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":6,\"body\":\"Security review\",\"userId\":3}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "b5de7fb8-ef90-4354-b2ae-892182d9b310",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                    "const r = pm.response.json();",
+                    "pm.collectionVariables.set('secReviewId', r.id);",
+                    "pm.test('the author is pat (user 2), not the userId from the body (3)', () => pm.expect(r.userId).to.eql(2));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "4a04c0d6-17ce-4336-9c33-5752c8d9545a",
+            "name": "Sam: PUT pat's review (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{secReviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":3,\"body\":\"Hijacked\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "282e26ea-c0d1-4036-a019-c64bd7f60975",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "16fb36c5-ef7e-4476-86c9-43997e742534",
+            "name": "Rita: PUT pat's review (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{secReviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":3,\"body\":\"Hijacked\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "9b5e9d9d-a461-42ce-91fa-1ef2c17d0dc5",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "68c416be-97b3-4e4a-8906-561d2a72a3ec",
+            "name": "Admin: PUT pat's review (403, admins moderate but do not edit)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{secReviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":3,\"body\":\"Hijacked\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "705bcf26-000d-4893-ad59-6fdf7101159e",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "8a11e24f-e7f3-4f5a-a30c-092936aa1bd6",
+            "name": "Sam: DELETE pat's review (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{secReviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "be8834fe-4009-4b12-a369-4d14dcfb25ff",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "63703067-fba8-47db-997a-2e4c6fd51ec5",
+            "name": "Guest: PUT pat's review (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{secReviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":3,\"body\":\"Hijacked\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "af798ff6-d260-4ef7-822f-dda0c1a5f8b8",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "6c922e8e-e4a6-486a-8ff0-3bed9f639977",
+            "name": "Nothing changed: GET pat's review (200, original text)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{secReviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "23ec4a15-a6c5-4868-ade7-3c908df86090",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const r = pm.response.json();",
+                    "pm.test('body and rating are unchanged', () => { pm.expect(r.body).to.eql('Security review'); pm.expect(r.rating).to.eql(6); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "c1b05f7c-97d3-491f-a9d9-94502337fe31",
+            "name": "Pat: PUT own review (200)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{secReviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"rating\":9,\"body\":\"Edited by the author\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "0a7b5399-283a-46fa-9e8d-73ae28ecc565",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "pm.test('rating is now 9', () => pm.expect(pm.response.json().rating).to.eql(9));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "b458b854-598a-4d07-9ee9-4aecb167ede3",
+            "name": "Admin: DELETE pat's review (204, moderation)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{secReviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "5451b18d-49af-4422-8bdd-d2d49e657a04",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "1e9ff9f8-36f8-4748-bb86-30e6d65865f9",
+            "name": "GET the deleted review (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "reviews",
+                  "{{secReviewId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "d167db24-deb7-492d-a7f7-6a8cc91995fa",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "4272ce8f-9a6a-40b6-9b59-ed80068452e3",
+            "name": "Pat: GET sam's watchlist (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "3",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "c1f77bea-3b6f-4673-8b27-528edae52a01",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "8673ddb4-6b63-48da-ba19-e243662c2fa6",
+            "name": "Pat: POST to sam's watchlist (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "3",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"movieId\":1,\"status\":\"planned\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "320e8dcb-d6d1-474f-a46a-d39bb613f2df",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "82016033-4266-404b-80df-0ff56f77649e",
+            "name": "Pat: POST /v1/me/watchlist (201)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "me",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"movieId\":{{movieId}},\"status\":\"planned\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "f406917d-7904-4314-9f3e-a3db257b50f9",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "c19cef2f-fab9-4be5-9f07-d0e734e6cb81",
+            "name": "Admin: GET pat's watchlist (200, admins may read)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "2",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "8563bd70-b53d-48bc-81ce-f2822ee1f491",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "614588de-179a-49d6-8a12-0fce00279463",
+            "name": "Admin: PUT in pat's watchlist (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "2",
+                  "watchlist",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "PUT",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"status\":\"watched\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "7aa25c9f-43e2-446b-bd8f-774c4cc7c5e7",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "c5082e50-036e-43eb-a9c6-ea9739750371",
+            "name": "Admin: DELETE in pat's watchlist (403)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "2",
+                  "watchlist",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "bcc754ba-6453-44c3-8a34-07d88c297f6e",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                    "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "eb7875c2-8d16-4a07-8990-11d043bc2571",
+            "name": "Pat: GET own entry (200, still planned)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "users",
+                  "2",
+                  "watchlist",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "77cb8b99-a77d-45a2-b1ff-7ac2af57e277",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "pm.test('status is still planned', () => pm.expect(pm.response.json().status).to.eql('planned'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "bd8c6141-8b3a-4052-982b-d3230273c298",
+            "name": "Sam: GET own watchlist (200, no entry for the test movie)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "me",
+                  "watchlist"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [
+                  {
+                    "key": "limit",
+                    "value": "50"
+                  }
+                ],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "a1dfc83b-3f6c-4e7f-86d9-e44f10455157",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "const ids = pm.response.json().data.map(i => i.movieId);",
+                    "pm.test('pat\\'s denied POST left nothing in sam\\'s list', () => pm.expect(ids).to.not.include(Number(pm.collectionVariables.get('movieId'))));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "2ec4c596-496a-4f1d-aa14-b50f5ca120e1",
+            "name": "Pat: DELETE /v1/me/watchlist/{id} (204)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "me",
+                  "watchlist",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "18beda35-d007-4ff4-b223-717b8e6a7dd3",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "54cdf924-ef79-4c39-89b0-5813d2c6adce",
+            "name": "Register with an email that exists (409)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "register"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"username\":\"new_secure_user\",\"email\":\"rita@example.com\",\"password\":\"long-enough-1\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "d1090b37-dc69-4a1d-8697-46b1f15ea0dc",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                    "pm.test('error code is CONFLICT', () => pm.expect(pm.response.json().error.code).to.eql('CONFLICT'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "1c75554e-862f-415d-99fa-5d73a58dd902",
+            "name": "Register with a username that exists (409)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "register"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"username\":\"reelrita\",\"email\":\"brand-new@example.com\",\"password\":\"long-enough-1\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "e16f92d9-cb08-41e6-9670-c883add7e1dc",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                    "pm.test('error code is CONFLICT', () => pm.expect(pm.response.json().error.code).to.eql('CONFLICT'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "14a5233f-14eb-45fe-b839-9843ecab8106",
+            "name": "Register with invalid fields (422)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "register"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"username\":\"x\",\"email\":\"nope\",\"password\":\"short\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "a69ced17-508c-404b-8149-f2777e565054",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                    "pm.test('error code is VALIDATION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_FAILED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "9839ffab-2052-4a22-814d-780203a378e0",
+            "name": "Login as sam for a second token (200)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "login"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"email\":\"sam@example.com\",\"password\":\"sam-demo-2026\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "f32e5850-eb3e-4fed-a1a3-616d7b458810",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                    "pm.collectionVariables.set('token_sam_tmp', pm.response.json().token);"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "2e24cc20-dc53-4fee-ac3c-226cbbdcdbfe",
+            "name": "Logout with that token (204)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "logout"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Authorization",
+                  "value": "Bearer {{token_sam_tmp}}"
+                }
+              ],
+              "method": "POST"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "481f5cc1-c612-4113-808c-a1a0cd380804",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "e18fe1ad-0dd4-41c5-bab7-4770a282ed21",
+            "name": "Reuse the token after logout (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "me"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Authorization",
+                  "value": "Bearer {{token_sam_tmp}}"
+                }
+              ],
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "c7b2c3ff-95a6-488f-baf1-9da7c1ec929e",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "33890d44-199d-4fe4-bfe5-2f32fc880028",
+            "name": "Logout again with the dead token (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "logout"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Authorization",
+                  "value": "Bearer {{token_sam_tmp}}"
+                }
+              ],
+              "method": "POST"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "a60486ae-bc8c-43b1-ba09-928c2db9c23e",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "eabf953b-5a0b-4388-960c-0457062b9f73",
+            "name": "Sam's other token still works (200)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "me"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "d014598a-3178-4bba-89a9-b0e5b6ef99ff",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "35dca704-c9d6-406b-bce9-add53974d78e",
+            "name": "Rate limit: wrong login 1 of 5 (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "login"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"email\":\"{{ghostEmail}}\",\"password\":\"wrong-password\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "prerequest",
+                "script": {
+                  "id": "3f39f82f-07af-4026-8f49-68eed68c7075",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.collectionVariables.set('ghostEmail', 'ghost-' + Date.now() + '@example.com');"
+                  ]
+                }
+              },
+              {
+                "listen": "test",
+                "script": {
+                  "id": "bba7ac44-3fd8-40e5-ad74-c631ff469a00",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "91ea13c6-968e-4959-ae00-3e5d5e1384e7",
+            "name": "Rate limit: wrong login 2 of 5 (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "login"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"email\":\"{{ghostEmail}}\",\"password\":\"wrong-password\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "4b6de898-b899-4ba4-9fc8-175af0f4a66b",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "9fe78c27-b3c1-4747-be30-dd5f4c9f6ccb",
+            "name": "Rate limit: wrong login 3 of 5 (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "login"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"email\":\"{{ghostEmail}}\",\"password\":\"wrong-password\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "a39a7f51-2b52-4912-b95a-94ab683f6bd8",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "8a2afada-f161-40b6-a0fb-5bb40db8193f",
+            "name": "Rate limit: wrong login 4 of 5 (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "login"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"email\":\"{{ghostEmail}}\",\"password\":\"wrong-password\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "058a3e17-96fe-476a-b79d-332e423e8ab9",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "af8f32b2-ae57-4830-941d-781c77d02dbd",
+            "name": "Rate limit: wrong login 5 of 5 (401)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "login"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"email\":\"{{ghostEmail}}\",\"password\":\"wrong-password\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "79ad9059-ee83-4a5b-a8e0-fd027b9259b2",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                    "pm.test('error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "a2b97bdf-8c14-4d2a-9115-bec99467fce1",
+            "name": "Rate limit: the sixth attempt (429 + Retry-After)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "auth",
+                  "login"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "POST",
+              "body": {
+                "mode": "raw",
+                "raw": "{\"email\":\"{{ghostEmail}}\",\"password\":\"wrong-password\"}"
+              }
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "5cf470e3-6321-495c-84c6-b94e1540393f",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 429', () => pm.response.to.have.status(429));",
+                    "pm.test('error code is RATE_LIMITED', () => pm.expect(pm.response.json().error.code).to.eql('RATE_LIMITED'));",
+                    "pm.test('Retry-After is a positive number of seconds', () => pm.expect(Number(pm.response.headers.get('Retry-After'))).to.be.above(0));"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "event": []
+      },
+      {
+        "id": "52dfad49-b6a9-4a1b-95de-bd937845f9a8",
+        "name": "9. Cleanup",
+        "item": [
+          {
+            "id": "a42f11ba-b54a-472f-b181-6aacd48e6894",
+            "name": "DELETE test movie (204)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "e78fbf48-7d43-4212-8fd8-44de0f60b939",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "582bfcce-3b09-45a0-bde7-65c21b776605",
+            "name": "GET deleted movie (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "{{movieId}}"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "GET"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "8eef6f80-bfe8-49a1-879a-c2a6f665e6ac",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "e5cbec79-bf72-4edc-8b83-b7805f5eafcd",
+            "name": "DELETE unknown movie (404)",
+            "request": {
+              "url": {
+                "path": [
+                  "v1",
+                  "movies",
+                  "9999"
+                ],
+                "host": [
+                  "{{baseUrl}}"
+                ],
+                "query": [],
+                "variable": []
+              },
+              "method": "DELETE"
+            },
+            "response": [],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "id": "c3caa2f4-13ab-4ec8-8201-2b23718b6385",
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "event": []
+      }
+    ],
+    "event": [
+      {
+        "listen": "prerequest",
+        "script": {
+          "id": "658835b6-b4ce-4dcd-a606-dc8cedcc70f2",
+          "type": "text/javascript",
+          "exec": [
+            "// Build 3: routes that change data need a login (docs/SECURITY_PLAN.md).",
+            "// This runs before every request: it logs in as the right demo account (once, then reuses the",
+            "// token) and adds \"Authorization: Bearer <token>\". Public GETs are sent as a guest, unchanged.",
+            "// A request that already has its own Authorization header, or whose name starts with \"Guest:\", is left alone (security tests).",
+            "const accounts = {",
+            "    rita:  ['rita@example.com',  'rita-demo-2026'],    // user 1, level 3 = curator",
+            "    pat:   ['pat@example.com',   'pat-demo-2026'],     // user 2",
+            "    sam:   ['sam@example.com',   'sam-demo-2026'],     // user 3",
+            "    admin: ['admin@example.com', 'admin-demo-2026'],   // user 4, admin",
+            "};",
+            "const byUserId = { 1: 'rita', 2: 'pat', 3: 'sam', 4: 'admin' };",
+            "",
+            "// A new run starts at the first request: forget tokens kept from an earlier run (a database reset deletes them)",
+            "if (pm.info.requestName === 'GET movie 1') {",
+            "    ['rita', 'pat', 'sam', 'admin', 'sam_tmp'].forEach(w => pm.collectionVariables.unset('token_' + w));",
+            "    ['secReviewId', 'ghostEmail'].forEach(v => pm.collectionVariables.unset(v));",
+            "}",
+            "const demoName = pm.info.requestName.match(/^(Pat|Sam|Rita|Admin)\\b/);   // security tests: \"Pat: ...\" is sent as pat",
+            "const method = pm.request.method;",
+            "const path = pm.variables.replaceIn(pm.request.url.getPath());",
+            "let who = null, m;",
+            "",
+            "if (pm.request.headers.has('Authorization') || method === 'OPTIONS' || pm.info.requestName.startsWith('Guest:')) {",
+            "    who = null;",
+            "} else if (demoName) {",
+            "    who = demoName[1].toLowerCase();                             // the request name says who is calling",
+            "} else if ((m = path.match(/^\\/v1\\/users\\/(\\d+)\\/watchlist/))) {",
+            "    who = byUserId[m[1]] || 'admin';                              // a watchlist is private: its owner (admin for unknown users)",
+            "} else if (method !== 'GET' && /^\\/v1\\/movies(\\/\\d+)?$/.test(path)) {",
+            "    who = method === 'DELETE' ? 'admin' : 'rita';                 // delete = admin, add/edit = curator",
+            "} else if (method !== 'GET' && /^\\/v1\\/(movies\\/\\d+\\/reviews|reviews\\/\\d+)$/.test(path)) {",
+            "    who = 'rita';                                                 // reviews: the author is the token",
+            "}",
+            "",
+            "if (who) {",
+            "    const saved = pm.collectionVariables.get('token_' + who);",
+            "    const useToken = (t) => pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + t });",
+            "    if (saved) {",
+            "        useToken(saved);",
+            "    } else {",
+            "        pm.sendRequest({",
+            "            url: pm.variables.replaceIn('{{baseUrl}}/v1/auth/login'),",
+            "            method: 'POST',",
+            "            header: { 'Content-Type': 'application/json', 'Accept': 'application/json' },",
+            "            body: { mode: 'raw', raw: JSON.stringify({ email: accounts[who][0], password: accounts[who][1] }) },",
+            "        }, (err, res) => {",
+            "            if (err || res.code !== 200) { console.log('Login as ' + who + ' failed', err || res.code); return; }",
+            "            const t = res.json().token;",
+            "            pm.collectionVariables.set('token_' + who, t);",
+            "            useToken(t);",
+            "        });",
+            "    }",
+            "}"
+          ],
+          "_lastExecutionId": "9d604d9a-6c3d-4975-ab86-f4a636d804e9"
+        }
+      }
+    ],
+    "variable": [
+      {
+        "type": "any",
+        "value": "http://localhost:8080",
+        "key": "baseUrl"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "movieId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "reviewId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "token_rita"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "token_pat"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "token_sam"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "token_admin"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "secReviewId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "ghostEmail"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "token_sam_tmp"
+      }
+    ],
+    "info": {
+      "_postman_id": "0ab90589-d75b-4e16-a5f4-227488189e22",
+      "name": "CineCritique API (Build 2)",
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+      "description": {
+        "content": "Regression checks for the Build 2 API. Start the API (composer start), then run the whole collection in order with the Collection Runner. Requests create a test movie, review and watchlist item, and the last folder deletes them again.\n\nBuild 3: a collection-level pre-request script logs in as the right demo account and adds the bearer token to every request that changes data. Reseed the database (schema.sql + seed.sql) before running.\n\nFolder 8 holds the security tests (401, 403, 409, 429, owner and admin cases). It deliberately fails five logins for an email nobody owns; the login limit also counts failures per IP address (20 in 15 minutes), so after many full runs in a row wait 15 minutes or reseed the database.",
+        "type": "text/plain"
+      }
+    }
+  },
+  "environment": {
+    "id": "a0d864a4-1bcb-4c02-8a25-a5ae39375e6f",
+    "values": []
+  },
+  "globals": {
+    "id": "5c482491-cd30-476f-92eb-e7d9a06f4fe2",
+    "values": []
+  },
+  "run": {
+    "stats": {
+      "iterations": {
+        "total": 1,
+        "pending": 0,
+        "failed": 0
+      },
+      "items": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "scripts": {
+        "total": 6,
+        "pending": 0,
+        "failed": 0
+      },
+      "prerequests": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "requests": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "tests": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "assertions": {
+        "total": 7,
+        "pending": 0,
+        "failed": 0
+      },
+      "testScripts": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "prerequestScripts": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      }
+    },
+    "timings": {
+      "responseAverage": 6.333333333333333,
+      "responseMin": 2,
+      "responseMax": 13,
+      "responseSd": 4.784233364802441,
+      "dnsAverage": 0,
+      "dnsMin": 0,
+      "dnsMax": 0,
+      "dnsSd": 0,
+      "firstByteAverage": 0,
+      "firstByteMin": 0,
+      "firstByteMax": 0,
+      "firstByteSd": 0,
+      "started": 1794969594962,
+      "completed": 1794969595020
+    },
+    "executions": [
+      {
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 3,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "f82cd812-348a-4917-807b-60fadba6f87c",
+          "httpRequestId": "99d43c8d-02eb-4d67-8fd1-5107a44fb12c"
+        },
+        "item": {
+          "id": "794d4592-3a52-4797-9d0a-6ef2f6e4080b",
+          "name": "GET movie 1",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "movies",
+                "1"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "f595e9a8-840b-4004-b59c-29f06d9ea2d7",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('is movie 1', () => pm.expect(json.id).to.eql(1));",
+                  "pm.test('has title', () => pm.expect(json.title).to.be.a('string'));"
+                ],
+                "_lastExecutionId": "44ea5fe8-9b63-4589-ab3b-2cb0d958d933"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "movies",
+              "1"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Accept",
+              "value": "*/*",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "6c793234-2961-458f-b675-1d3887c353af",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            }
+          ],
+          "method": "GET"
+        },
+        "response": {
+          "id": "167a3e81-e3ab-426e-a786-1f7b82e9a251",
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "Host",
+              "value": "localhost:8080"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 18 Nov 2026 02:39:54 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "close"
+            },
+            {
+              "key": "X-Powered-By",
+              "value": "PHP/8.3.30"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Vary",
+              "value": "Accept"
+            },
+            {
+              "key": "X-Request-Id",
+              "value": "49f038a33a8d5a0f"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              105,
+              100,
+              34,
+              58,
+              49,
+              44,
+              34,
+              116,
+              121,
+              112,
+              101,
+              34,
+              58,
+              34,
+              109,
+              111,
+              118,
+              105,
+              101,
+              34,
+              44,
+              34,
+              116,
+              105,
+              116,
+              108,
+              101,
+              34,
+              58,
+              34,
+              83,
+              116,
+              97,
+              114,
+              32,
+              87,
+              97,
+              114,
+              115,
+              34,
+              44,
+              34,
+              114,
+              101,
+              108,
+              101,
+              97,
+              115,
+              101,
+              89,
+              101,
+              97,
+              114,
+              34,
+              58,
+              49,
+              57,
+              55,
+              55,
+              44,
+              34,
+              114,
+              117,
+              110,
+              116,
+              105,
+              109,
+              101,
+              77,
+              105,
+              110,
+              117,
+              116,
+              101,
+              115,
+              34,
+              58,
+              49,
+              50,
+              49,
+              44,
+              34,
+              103,
+              101,
+              110,
+              114,
+              101,
+              34,
+              58,
+              34,
+              83,
+              99,
+              105,
+              45,
+              70,
+              105,
+              34,
+              44,
+              34,
+              115,
+              121,
+              110,
+              111,
+              112,
+              115,
+              105,
+              115,
+              34,
+              58,
+              34,
+              65,
+              32,
+              102,
+              97,
+              114,
+              109,
+              32,
+              98,
+              111,
+              121,
+              32,
+              106,
+              111,
+              105,
+              110,
+              115,
+              32,
+              97,
+              32,
+              115,
+              109,
+              117,
+              103,
+              103,
+              108,
+              101,
+              114,
+              44,
+              32,
+              97,
+              32,
+              112,
+              114,
+              105,
+              110,
+              99,
+              101,
+              115,
+              115,
+              32,
+              97,
+              110,
+              100,
+              32,
+              97,
+              110,
+              32,
+              111,
+              108,
+              100,
+              32,
+              74,
+              101,
+              100,
+              105,
+              32,
+              116,
+              111,
+              32,
+              116,
+              97,
+              107,
+              101,
+              32,
+              111,
+              110,
+              32,
+              116,
+              104,
+              101,
+              32,
+              69,
+              109,
+              112,
+              105,
+              114,
+              101,
+              32,
+              97,
+              110,
+              100,
+              32,
+              105,
+              116,
+              115,
+              32,
+              112,
+              108,
+              97,
+              110,
+              101,
+              116,
+              45,
+              100,
+              101,
+              115,
+              116,
+              114,
+              111,
+              121,
+              105,
+              110,
+              103,
+              32,
+              98,
+              97,
+              116,
+              116,
+              108,
+              101,
+              32,
+              115,
+              116,
+              97,
+              116,
+              105,
+              111,
+              110,
+              46,
+              34,
+              44,
+              34,
+              112,
+              111,
+              115,
+              116,
+              101,
+              114,
+              85,
+              114,
+              108,
+              34,
+              58,
+              110,
+              117,
+              108,
+              108,
+              44,
+              34,
+              97,
+              118,
+              101,
+              114,
+              97,
+              103,
+              101,
+              82,
+              97,
+              116,
+              105,
+              110,
+              103,
+              34,
+              58,
+              56,
+              46,
+              53,
+              44,
+              34,
+              114,
+              101,
+              118,
+              105,
+              101,
+              119,
+              67,
+              111,
+              117,
+              110,
+              116,
+              34,
+              58,
+              50,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 13,
+          "responseSize": 286
+        },
+        "id": "794d4592-3a52-4797-9d0a-6ef2f6e4080b",
+        "assertions": [
+          {
+            "assertion": "status is 200",
+            "skipped": false
+          },
+          {
+            "assertion": "is movie 1",
+            "skipped": false
+          },
+          {
+            "assertion": "has title",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "54bf0949-fd0e-441b-bb93-b11d6ec48b10",
+          "length": 3,
+          "cycles": 1,
+          "position": 1,
+          "iteration": 0,
+          "httpRequestId": "35112be5-ccca-4492-a6f3-718a38a09fe8"
+        },
+        "item": {
+          "id": "68104ea2-b23b-4ac9-811b-561dbedb4e01",
+          "name": "GET movie 9999 (404)",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "movies",
+                "9999"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "93126a2f-d5ad-4517-9a4f-41ee7ddf5de2",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "const json = pm.response.json();",
+                  "pm.test('structured error with request id', () => { pm.expect(json.error.status).to.eql(404); pm.expect(json.error.requestId).to.eql(pm.response.headers.get('X-Request-Id')); });"
+                ],
+                "_lastExecutionId": "f0b0ac37-5efc-42b7-b672-26bfd97dec2a"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "movies",
+              "9999"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Accept",
+              "value": "*/*",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "8321cc0b-e18d-44d2-9a5e-f3634cf30336",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            }
+          ],
+          "method": "GET"
+        },
+        "response": {
+          "id": "f3ecb8ef-eb42-432f-a452-09049a6ed372",
+          "status": "Not Found",
+          "code": 404,
+          "header": [
+            {
+              "key": "Host",
+              "value": "localhost:8080"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 18 Nov 2026 02:39:55 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "close"
+            },
+            {
+              "key": "X-Powered-By",
+              "value": "PHP/8.3.30"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Vary",
+              "value": "Accept"
+            },
+            {
+              "key": "X-Request-Id",
+              "value": "a4bf1414bdbeb720"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              101,
+              114,
+              114,
+              111,
+              114,
+              34,
+              58,
+              123,
+              34,
+              115,
+              116,
+              97,
+              116,
+              117,
+              115,
+              34,
+              58,
+              52,
+              48,
+              52,
+              44,
+              34,
+              99,
+              111,
+              100,
+              101,
+              34,
+              58,
+              34,
+              78,
+              79,
+              84,
+              95,
+              70,
+              79,
+              85,
+              78,
+              68,
+              34,
+              44,
+              34,
+              109,
+              101,
+              115,
+              115,
+              97,
+              103,
+              101,
+              34,
+              58,
+              34,
+              77,
+              111,
+              118,
+              105,
+              101,
+              32,
+              119,
+              105,
+              116,
+              104,
+              32,
+              105,
+              100,
+              32,
+              57,
+              57,
+              57,
+              57,
+              32,
+              110,
+              111,
+              116,
+              32,
+              102,
+              111,
+              117,
+              110,
+              100,
+              34,
+              44,
+              34,
+              114,
+              101,
+              113,
+              117,
+              101,
+              115,
+              116,
+              73,
+              100,
+              34,
+              58,
+              34,
+              97,
+              52,
+              98,
+              102,
+              49,
+              52,
+              49,
+              52,
+              98,
+              100,
+              98,
+              101,
+              98,
+              55,
+              50,
+              48,
+              34,
+              125,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 4,
+          "responseSize": 115
+        },
+        "id": "68104ea2-b23b-4ac9-811b-561dbedb4e01",
+        "assertions": [
+          {
+            "assertion": "status is 404",
+            "skipped": false
+          },
+          {
+            "assertion": "structured error with request id",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "2d4905ed-4666-4fbd-ad70-683f65284bcd",
+          "length": 3,
+          "cycles": 1,
+          "position": 2,
+          "iteration": 0,
+          "httpRequestId": "98c8c8e2-2be4-4c42-8208-362a92e37d44"
+        },
+        "item": {
+          "id": "e6be001b-b340-493a-8f21-946779332bba",
+          "name": "GET movie list",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "movies"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "331fd700-216f-4cda-ba14-24d60f77f16d",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('envelope', () => { pm.expect(json.data).to.be.an('array'); pm.expect(json.metadata).to.include.keys('page', 'limit', 'totalItems', 'totalPages'); });"
+                ],
+                "_lastExecutionId": "96b53f9c-c837-4a46-ae06-c41bbe71710a"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "movies"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Accept",
+              "value": "*/*",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "320ed9e4-c383-46bd-8bdb-abafa42d86ce",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            }
+          ],
+          "method": "GET"
+        },
+        "response": {
+          "id": "a3af931f-daa2-47d5-bd31-4de585b7aef5",
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "Host",
+              "value": "localhost:8080"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 18 Nov 2026 02:39:55 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "close"
+            },
+            {
+              "key": "X-Powered-By",
+              "value": "PHP/8.3.30"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Vary",
+              "value": "Accept"
+            },
+            {
+              "key": "X-Request-Id",
+              "value": "1a382751ac7f3614"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              109,
+              101,
+              116,
+              97,
+              100,
+              97,
+              116,
+              97,
+              34,
+              58,
+              123,
+              34,
+              112,
+              97,
+              103,
+              101,
+              34,
+              58,
+              49,
+              44,
+              34,
+              108,
+              105,
+              109,
+              105,
+              116,
+              34,
+              58,
+              53,
+              44,
+              34,
+              116,
+              111,
+              116,
+              97,
+              108,
+              73,
+              116,
+              101,
+              109,
+              115,
+              34,
+              58,
+              49,
+              49,
+              44,
+              34,
+              116,
+              111,
+              116,
+              97,
+              108,
+              80,
+              97,
+              103,
+              101,
+              115,
+              34,
+              58,
+              51,
+              125,
+              44,
+              34,
+              100,
+              97,
+              116,
+              97,
+              34,
+              58,
+              91,
+              123,
+              34,
+              105,
+              100,
+              34,
+              58,
+              49,
+              44,
+              34,
+              116,
+              121,
+              112,
+              101,
+              34,
+              58,
+              34,
+              109,
+              111,
+              118,
+              105,
+              101,
+              34,
+              44,
+              34,
+              116,
+              105,
+              116,
+              108,
+              101,
+              34,
+              58,
+              34,
+              83,
+              116,
+              97,
+              114,
+              32,
+              87,
+              97,
+              114,
+              115,
+              34,
+              44,
+              34,
+              114,
+              101,
+              108,
+              101,
+              97,
+              115,
+              101,
+              89,
+              101,
+              97,
+              114,
+              34,
+              58,
+              49,
+              57,
+              55,
+              55,
+              44,
+              34,
+              114,
+              117,
+              110,
+              116,
+              105,
+              109,
+              101,
+              77,
+              105,
+              110,
+              117,
+              116,
+              101,
+              115,
+              34,
+              58,
+              49,
+              50,
+              49,
+              44,
+              34,
+              103,
+              101,
+              110,
+              114,
+              101,
+              34,
+              58,
+              34,
+              83,
+              99,
+              105,
+              45,
+              70,
+              105,
+              34,
+              44,
+              34,
+              115,
+              121,
+              110,
+              111,
+              112,
+              115,
+              105,
+              115,
+              34,
+              58,
+              34,
+              65,
+              32,
+              102,
+              97,
+              114,
+              109,
+              32,
+              98,
+              111,
+              121,
+              32,
+              106,
+              111,
+              105,
+              110,
+              115,
+              32,
+              97,
+              32,
+              115,
+              109,
+              117,
+              103,
+              103,
+              108,
+              101,
+              114,
+              44,
+              32,
+              97,
+              32,
+              112,
+              114,
+              105,
+              110,
+              99,
+              101,
+              115,
+              115,
+              32,
+              97,
+              110,
+              100,
+              32,
+              97,
+              110,
+              32,
+              111,
+              108,
+              100,
+              32,
+              74,
+              101,
+              100,
+              105,
+              32,
+              116,
+              111,
+              32,
+              116,
+              97,
+              107,
+              101,
+              32,
+              111,
+              110,
+              32,
+              116,
+              104,
+              101,
+              32,
+              69,
+              109,
+              112,
+              105,
+              114,
+              101,
+              32,
+              97,
+              110,
+              100,
+              32,
+              105,
+              116,
+              115,
+              32,
+              112,
+              108,
+              97,
+              110,
+              101,
+              116,
+              45,
+              100,
+              101,
+              115,
+              116,
+              114,
+              111,
+              121,
+              105,
+              110,
+              103,
+              32,
+              98,
+              97,
+              116,
+              116,
+              108,
+              101,
+              32,
+              115,
+              116,
+              97,
+              116,
+              105,
+              111,
+              110,
+              46,
+              34,
+              44,
+              34,
+              112,
+              111,
+              115,
+              116,
+              101,
+              114,
+              85,
+              114,
+              108,
+              34,
+              58,
+              110,
+              117,
+              108,
+              108,
+              44,
+              34,
+              97,
+              118,
+              101,
+              114,
+              97,
+              103,
+              101,
+              82,
+              97,
+              116,
+              105,
+              110,
+              103,
+              34,
+              58,
+              56,
+              46,
+              53,
+              44,
+              34,
+              114,
+              101,
+              118,
+              105,
+              101,
+              119,
+              67,
+              111,
+              117,
+              110,
+              116,
+              34,
+              58,
+              50,
+              125,
+              44,
+              123,
+              34,
+              105,
+              100,
+              34,
+              58,
+              50,
+              44,
+              34,
+              116,
+              121,
+              112,
+              101,
+              34,
+              58,
+              34,
+              109,
+              111,
+              118,
+              105,
+              101,
+              34,
+              44,
+              34,
+              116,
+              105,
+              116,
+              108,
+              101,
+              34,
+              58,
+              34,
+              71,
+              111,
+              111,
+              100,
+              102,
+              101,
+              108,
+              108,
+              97,
+              115,
+              34,
+              44,
+              34,
+              114,
+              101,
+              108,
+              101,
+              97,
+              115,
+              101,
+              89,
+              101,
+              97,
+              114,
+              34,
+              58,
+              49,
+              57,
+              57,
+              48,
+              44,
+              34,
+              114,
+              117,
+              110,
+              116,
+              105,
+              109,
+              101,
+              77,
+              105,
+              110,
+              117,
+              116,
+              101,
+              115,
+              34,
+              58,
+              49,
+              52,
+              53,
+              44,
+              34,
+              103,
+              101,
+              110,
+              114,
+              101,
+              34,
+              58,
+              34,
+              67,
+              114,
+              105,
+              109,
+              101,
+              34,
+              44,
+              34,
+              115,
+              121,
+              110,
+              111,
+              112,
+              115,
+              105,
+              115,
+              34,
+              58,
+              34,
+              72,
+              101,
+              110,
+              114,
+              121,
+              32,
+              72,
+              105,
+              108,
+              108,
+              39,
+              115,
+              32,
+              114,
+              105,
+              115,
+              101,
+              32,
+              97,
+              110,
+              100,
+              32,
+              102,
+              97,
+              108,
+              108,
+              32,
+              111,
+              118,
+              101,
+              114,
+              32,
+              116,
+              104,
+              114,
+              101,
+              101,
+              32,
+              100,
+              101,
+              99,
+              97,
+              100,
+              101,
+              115,
+              32,
+              105,
+              110,
+              115,
+              105,
+              100,
+              101,
+              32,
+              97,
+              32,
+              78,
+              101,
+              119,
+              32,
+              89,
+              111,
+              114,
+              107,
+              32,
+              109,
+              111,
+              98,
+              32,
+              102,
+              97,
+              109,
+              105,
+              108,
+              121,
+              46,
+              34,
+              44,
+              34,
+              112,
+              111,
+              115,
+              116,
+              101,
+              114,
+              85,
+              114,
+              108,
+              34,
+              58,
+              110,
+              117,
+              108,
+              108,
+              44,
+              34,
+              97,
+              118,
+              101,
+              114,
+              97,
+              103,
+              101,
+              82,
+              97,
+              116,
+              105,
+              110,
+              103,
+              34,
+              58,
+              57,
+              46,
+              53,
+              44,
+              34,
+              114,
+              101,
+              118,
+              105,
+              101,
+              119,
+              67,
+              111,
+              117,
+              110,
+              116,
+              34,
+              58,
+              50,
+              125,
+              44,
+              123,
+              34,
+              105,
+              100,
+              34,
+              58,
+              51,
+              44,
+              34,
+              116,
+              121,
+              112,
+              101,
+              34,
+              58,
+              34,
+              109,
+              111,
+              118,
+              105,
+              101,
+              34,
+              44,
+              34,
+              116,
+              105,
+              116,
+              108,
+              101,
+              34,
+              58,
+              34,
+              84,
+              104,
+              101,
+              32,
+              68,
+              101,
+              112,
+              97,
+              114,
+              116,
+              101,
+              100,
+              34,
+              44,
+              34,
+              114,
+              101,
+              108,
+              101,
+              97,
+              115,
+              101,
+              89,
+              101,
+              97,
+              114,
+              34,
+              58,
+              50,
+              48,
+              48,
+              54,
+              44,
+              34,
+              114,
+              117,
+              110,
+              116,
+              105,
+              109,
+              101,
+              77,
+              105,
+              110,
+              117,
+              116,
+              101,
+              115,
+              34,
+              58,
+              49,
+              53,
+              49,
+              44,
+              34,
+              103,
+              101,
+              110,
+              114,
+              101,
+              34,
+              58,
+              34,
+              67,
+              114,
+              105,
+              109,
+              101,
+              34,
+              44,
+              34,
+              115,
+              121,
+              110,
+              111,
+              112,
+              115,
+              105,
+              115,
+              34,
+              58,
+              34,
+              73,
+              110,
+              32,
+              66,
+              111,
+              115,
+              116,
+              111,
+              110,
+              44,
+              32,
+              97,
+              110,
+              32,
+              117,
+              110,
+              100,
+              101,
+              114,
+              99,
+              111,
+              118,
+              101,
+              114,
+              32,
+              99,
+              111,
+              112,
+              32,
+              105,
+              110,
+              115,
+              105,
+              100,
+              101,
+              32,
+              116,
+              104,
+              101,
+              32,
+              109,
+              111,
+              98,
+              32,
+              97,
+              110,
+              100,
+              32,
+              97,
+              32,
+              109,
+              111,
+              98,
+              32,
+              109,
+              111,
+              108,
+              101,
+              32,
+              105,
+              110,
+              115,
+              105,
+              100,
+              101,
+              32,
+              116,
+              104,
+              101,
+              32,
+              112,
+              111,
+              108,
+              105,
+              99,
+              101,
+              32,
+              114,
+              97,
+              99,
+              101,
+              32,
+              116,
+              111,
+              32,
+              101,
+              120,
+              112,
+              111,
+              115,
+              101,
+              32,
+              101,
+              97,
+              99,
+              104,
+              32,
+              111,
+              116,
+              104,
+              101,
+              114,
+              46,
+              34,
+              44,
+              34,
+              112,
+              111,
+              115,
+              116,
+              101,
+              114,
+              85,
+              114,
+              108,
+              34,
+              58,
+              110,
+              117,
+              108,
+              108,
+              44,
+              34,
+              97,
+              118,
+              101,
+              114,
+              97,
+              103,
+              101,
+              82,
+              97,
+              116,
+              105,
+              110,
+              103,
+              34,
+              58,
+              57,
+              44,
+              34,
+              114,
+              101,
+              118,
+              105,
+              101,
+              119,
+              67,
+              111,
+              117,
+              110,
+              116,
+              34,
+              58,
+              49,
+              125,
+              44,
+              123,
+              34,
+              105,
+              100,
+              34,
+              58,
+              52,
+              44,
+              34,
+              116,
+              121,
+              112,
+              101,
+              34,
+              58,
+              34,
+              109,
+              111,
+              118,
+              105,
+              101,
+              34,
+              44,
+              34,
+              116,
+              105,
+              116,
+              108,
+              101,
+              34,
+              58,
+              34,
+              65,
+              109,
+              101,
+              114,
+              105,
+              99,
+              97,
+              110,
+              32,
+              72,
+              105,
+              115,
+              116,
+              111,
+              114,
+              121,
+              32,
+              88,
+              34,
+              44,
+              34,
+              114,
+              101,
+              108,
+              101,
+              97,
+              115,
+              101,
+              89,
+              101,
+              97,
+              114,
+              34,
+              58,
+              49,
+              57,
+              57,
+              56,
+              44,
+              34,
+              114,
+              117,
+              110,
+              116,
+              105,
+              109,
+              101,
+              77,
+              105,
+              110,
+              117,
+              116,
+              101,
+              115,
+              34,
+              58,
+              49,
+              49,
+              57,
+              44,
+              34,
+              103,
+              101,
+              110,
+              114,
+              101,
+              34,
+              58,
+              34,
+              68,
+              114,
+              97,
+              109,
+              97,
+              34,
+              44,
+              34,
+              115,
+              121,
+              110,
+              111,
+              112,
+              115,
+              105,
+              115,
+              34,
+              58,
+              34,
+              65,
+              32,
+              102,
+              111,
+              114,
+              109,
+              101,
+              114,
+              32,
+              110,
+              101,
+              111,
+              45,
+              78,
+              97,
+              122,
+              105,
+              32,
+              108,
+              101,
+              97,
+              118,
+              101,
+              115,
+              32,
+              112,
+              114,
+              105,
+              115,
+              111,
+              110,
+              32,
+              100,
+              101,
+              116,
+              101,
+              114,
+              109,
+              105,
+              110,
+              101,
+              100,
+              32,
+              116,
+              111,
+              32,
+              107,
+              101,
+              101,
+              112,
+              32,
+              104,
+              105,
+              115,
+              32,
+              121,
+              111,
+              117,
+              110,
+              103,
+              101,
+              114,
+              32,
+              98,
+              114,
+              111,
+              116,
+              104,
+              101,
+              114,
+              32,
+              102,
+              114,
+              111,
+              109,
+              32,
+              102,
+              111,
+              108,
+              108,
+              111,
+              119,
+              105,
+              110,
+              103,
+              32,
+              116,
+              104,
+              101,
+              32,
+              115,
+              97,
+              109,
+              101,
+              32,
+              112,
+              97,
+              116,
+              104,
+              46,
+              34,
+              44,
+              34,
+              112,
+              111,
+              115,
+              116,
+              101,
+              114,
+              85,
+              114,
+              108,
+              34,
+              58,
+              110,
+              117,
+              108,
+              108,
+              44,
+              34,
+              97,
+              118,
+              101,
+              114,
+              97,
+              103,
+              101,
+              82,
+              97,
+              116,
+              105,
+              110,
+              103,
+              34,
+              58,
+              57,
+              44,
+              34,
+              114,
+              101,
+              118,
+              105,
+              101,
+              119,
+              67,
+              111,
+              117,
+              110,
+              116,
+              34,
+              58,
+              49,
+              125,
+              44,
+              123,
+              34,
+              105,
+              100,
+              34,
+              58,
+              53,
+              44,
+              34,
+              116,
+              121,
+              112,
+              101,
+              34,
+              58,
+              34,
+              109,
+              111,
+              118,
+              105,
+              101,
+              34,
+              44,
+              34,
+              116,
+              105,
+              116,
+              108,
+              101,
+              34,
+              58,
+              34,
+              84,
+              104,
+              101,
+              32,
+              71,
+              111,
+              100,
+              102,
+              97,
+              116,
+              104,
+              101,
+              114,
+              34,
+              44,
+              34,
+              114,
+              101,
+              108,
+              101,
+              97,
+              115,
+              101,
+              89,
+              101,
+              97,
+              114,
+              34,
+              58,
+              49,
+              57,
+              55,
+              50,
+              44,
+              34,
+              114,
+              117,
+              110,
+              116,
+              105,
+              109,
+              101,
+              77,
+              105,
+              110,
+              117,
+              116,
+              101,
+              115,
+              34,
+              58,
+              49,
+              55,
+              53,
+              44,
+              34,
+              103,
+              101,
+              110,
+              114,
+              101,
+              34,
+              58,
+              34,
+              67,
+              114,
+              105,
+              109,
+              101,
+              34,
+              44,
+              34,
+              115,
+              121,
+              110,
+              111,
+              112,
+              115,
+              105,
+              115,
+              34,
+              58,
+              34,
+              84,
+              104,
+              101,
+              32,
+              97,
+              103,
+              105,
+              110,
+              103,
+              32,
+              104,
+              101,
+              97,
+              100,
+              32,
+              111,
+              102,
+              32,
+              97,
+              32,
+              99,
+              114,
+              105,
+              109,
+              101,
+              32,
+              102,
+              97,
+              109,
+              105,
+              108,
+              121,
+              32,
+              104,
+              97,
+              110,
+              100,
+              115,
+              32,
+              99,
+              111,
+              110,
+              116,
+              114,
+              111,
+              108,
+              32,
+              116,
+              111,
+              32,
+              104,
+              105,
+              115,
+              32,
+              114,
+              101,
+              108,
+              117,
+              99,
+              116,
+              97,
+              110,
+              116,
+              32,
+              121,
+              111,
+              117,
+              110,
+              103,
+              101,
+              115,
+              116,
+              32,
+              115,
+              111,
+              110,
+              46,
+              34,
+              44,
+              34,
+              112,
+              111,
+              115,
+              116,
+              101,
+              114,
+              85,
+              114,
+              108,
+              34,
+              58,
+              110,
+              117,
+              108,
+              108,
+              44,
+              34,
+              97,
+              118,
+              101,
+              114,
+              97,
+              103,
+              101,
+              82,
+              97,
+              116,
+              105,
+              110,
+              103,
+              34,
+              58,
+              57,
+              46,
+              55,
+              44,
+              34,
+              114,
+              101,
+              118,
+              105,
+              101,
+              119,
+              67,
+              111,
+              117,
+              110,
+              116,
+              34,
+              58,
+              51,
+              125,
+              93,
+              44,
+              34,
+              108,
+              105,
+              110,
+              107,
+              115,
+              34,
+              58,
+              123,
+              34,
+              115,
+              101,
+              108,
+              102,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              109,
+              111,
+              118,
+              105,
+              101,
+              115,
+              63,
+              112,
+              97,
+              103,
+              101,
+              61,
+              49,
+              38,
+              108,
+              105,
+              109,
+              105,
+              116,
+              61,
+              53,
+              34,
+              44,
+              34,
+              102,
+              105,
+              114,
+              115,
+              116,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              109,
+              111,
+              118,
+              105,
+              101,
+              115,
+              63,
+              112,
+              97,
+              103,
+              101,
+              61,
+              49,
+              38,
+              108,
+              105,
+              109,
+              105,
+              116,
+              61,
+              53,
+              34,
+              44,
+              34,
+              112,
+              114,
+              101,
+              118,
+              34,
+              58,
+              110,
+              117,
+              108,
+              108,
+              44,
+              34,
+              110,
+              101,
+              120,
+              116,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              109,
+              111,
+              118,
+              105,
+              101,
+              115,
+              63,
+              112,
+              97,
+              103,
+              101,
+              61,
+              50,
+              38,
+              108,
+              105,
+              109,
+              105,
+              116,
+              61,
+              53,
+              34,
+              44,
+              34,
+              108,
+              97,
+              115,
+              116,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              109,
+              111,
+              118,
+              105,
+              101,
+              115,
+              63,
+              112,
+              97,
+              103,
+              101,
+              61,
+              51,
+              38,
+              108,
+              105,
+              109,
+              105,
+              116,
+              61,
+              53,
+              34,
+              125,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 2,
+          "responseSize": 1559
+        },
+        "id": "e6be001b-b340-493a-8f21-946779332bba",
+        "assertions": [
+          {
+            "assertion": "status is 200",
+            "skipped": false
+          },
+          {
+            "assertion": "envelope",
+            "skipped": false
+          }
+        ]
+      }
+    ],
+    "transfers": {
+      "responseTotal": 1960
+    },
+    "failures": [],
+    "error": null
+  }
+}
