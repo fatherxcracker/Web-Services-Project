@@ -62,7 +62,7 @@ A test **passes** only when the status code, the response body **and** (for writ
 | REG-01 | `GET /v1/movies/1` | 200, Star Wars | A |
 | REG-02 | `GET /v1/movies/9999` | 404, standard error shape | A |
 | REG-03 | `GET /v1/movies` on seed data | 200, `totalItems` 11 | A |
-| REG-04 | `GET /v1/movies` on an empty database (`empty_fixture.sql`) | 200, `data: []`, `totalItems` 0 | M |
+| REG-04 | `GET /v1/movies` on an empty database (`empty_fixture.sql`) | 200, `data: []`, `totalItems` 0 | A |
 | REG-05 | Filters, sort and pagination (`genre`, `type`, `q`, years, `sort`, `page`, `limit`) | correct rows, unique tie-breaker, links keep the query | A |
 | REG-06 | Invalid list parameters (`type=cartoon`, `sort=director`, `yearFrom` after `yearTo`) | 422 listing every bad field | A |
 | REG-07 | Huge page number (`page=1e30`) | 200 with an empty page, never 500 | A |
@@ -76,7 +76,7 @@ A test **passes** only when the status code, the response body **and** (for writ
 | SEC-02 | Register with an existing email or username | 409 | A |
 | SEC-03 | Login with correct email and password | 200 with a token; only its SHA-256 hash in `api_tokens` | A |
 | SEC-04 | Login with a wrong password, and with an unknown email | 401, same message for both | A |
-| SEC-05 | 6 failed logins within 15 minutes | 429 with `Retry-After` | M |
+| SEC-05 | 6 failed logins within 15 minutes | 429 with `Retry-After` | A |
 | SEC-06 | `GET /v1/auth/me` with and without a token | 200 / 401 | A |
 | SEC-07 | Protected route with no token, then with a fake or expired token | 401 with `WWW-Authenticate: Bearer` | A |
 | SEC-08 | `POST /v1/movies` as a level-1 user | 403 | A |
@@ -99,8 +99,8 @@ A test **passes** only when the status code, the response body **and** (for writ
 | REP-04 | Unsupported `Accept` (`text/csv`) | 406 | A |
 | REP-05 | POST with an XML body; POST with an unsupported `Content-Type` | 201 for XML (if implemented) / 415 | A |
 | REP-06 | Broken JSON or XML body | 400 | A |
-| REP-07 | Every response checked against `docs/openapi.yaml` | status codes and schemas match; `FORMATS.md` lists only what works | M |
-| REP-08 | Database stopped, then any request | 500 with no SQL, paths or stack trace in the body | M |
+| REP-07 | Every response checked against `docs/openapi.yaml` | status codes and schemas match; `FORMATS.md` lists only what works | A |
+| REP-08 | Database stopped, then any request | 500 with no SQL, paths or stack trace in the body | A |
 
 ### 4.4 Integrity and recovery
 
@@ -108,11 +108,11 @@ A test **passes** only when the status code, the response body **and** (for writ
 |---|---|---|---|
 | INT-01 | Second review of the same movie by the same user | 409, one row in the database | A |
 | INT-02 | Add a movie already on the watchlist | 409 | A |
-| INT-03 | Two identical requests at the same moment (two terminals) | one 201, one 409, exactly one row | M |
+| INT-03 | Two identical requests at the same moment (two terminals) | one 201, one 409, exactly one row | A |
 | INT-04 | Delete a movie that has reviews and watchlist entries | 204; all three tables cleaned up; repeating the DELETE gives 404 | A (`php tests/rollback_check.php`) |
 | INT-05 | Force a failure halfway through a movie delete (temporary database trigger) | 500 with no database text; reviews, watchlist rows and the movie still there; every table identical | A (`php tests/rollback_check.php`) |
 | INT-06 | Rejected writes (400, 401, 403, 404, 409, 415, 422) | row counts and a fingerprint of every row identical before and after | A (`php tests/rollback_check.php`) |
-| INT-07 | Migrations 002 and 003 run twice on an existing database | no errors, no data lost | M |
+| INT-07 | Migrations 002 and 003 run twice on an existing database | no errors, no data lost | A |
 | INT-08 | TMDB importer: database failure in the middle of a page; TMDB failing on page 2; broken TMDB data; running it again | failed page leaves nothing (inserts and updates undone); earlier pages kept; no duplicates on retry | A (`php tests/rollback_check.php`, fake TMDB) |
 
 ### 4.5 Composition (TMDB)
@@ -121,10 +121,10 @@ A test **passes** only when the status code, the response body **and** (for writ
 |---|---|---|---|
 | COM-01 | `GET /v1/movies/1/details` with TMDB working | 200; `movie`, `reviews`, `tmdb.status: ok`, `links` | A |
 | COM-02 | Unknown movie | 404, TMDB never called | A |
-| COM-03 | TMDB slow (fake server, over 3 s) | 200 within about 3 s, `tmdb.reason: timeout` | M |
-| COM-04 | TMDB returns malformed JSON (fake server) | 200, `tmdb.reason: bad_response` | M |
-| COM-05 | TMDB returns 429 (fake server) | 200, `tmdb.reason: rate_limited` | M |
-| COM-06 | No API key / wrong key | 200, `not_configured` / `unauthorized` | M |
+| COM-03 | TMDB slow (fake server, over 3 s) | 200 within about 3 s, `tmdb.reason: timeout` | A |
+| COM-04 | TMDB returns malformed JSON (fake server) | 200, `tmdb.reason: bad_response` | A |
+| COM-05 | TMDB returns 429 (fake server) | 200, `tmdb.reason: rate_limited` | A |
+| COM-06 | No API key / wrong key | 200, `not_configured` / `unauthorized` | A |
 
 ### 4.6 Logging
 
@@ -166,11 +166,12 @@ A test **passes** only when the status code, the response body **and** (for writ
 
 ## 7. Evidence
 
-Saved in `docs/qa/` for the exact commit tested:
-- the Newman report and the `consumer.php` output
-- screenshots of manual tests (Postman, browser, phpMyAdmin row checks)
-- the log search results for LOG-02
-- a results table: test ID, pass / fail / not run, date, tester, defect link
+One command, `php bin/qa-run.php`, runs every automated test on a fresh seed and saves the evidence in `docs/qa/<date>_<commit>/` for the exact commit tested:
+- the Newman reports (Build 1 GETs alone, then the whole collection) and the `consumer.php` output
+- the contract, format matrix, composite, rollback, concurrency, edge, migration and browser outputs, with browser screenshots
+- SQL row checks (`sql_row_checks.txt`) and the log search results (`log_check.txt`, LOG-02)
+- `results.md`: every test ID with pass / fail / not run, date, tester, defect link; `bugs.md`: an issue draft for each failure
+- screenshots of the four manual tests (UI-01 to UI-04), described in [qa/MANUAL_TESTS.md](qa/MANUAL_TESTS.md)
 
 ## 8. Peer testing (November 19)
 

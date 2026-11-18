@@ -38,7 +38,7 @@ TMDB being down is forced two ways: a new movie has no `tmdb_id`, so the consume
 php bin/db-reset.php
 composer start                          (terminal 1)
 composer client                         (terminal 2)
-php bin/consumer.php                    (terminal 3)       129 passed, 0 failed
+php bin/consumer.php                    (terminal 3)       131 passed, 0 failed
 python tests/pages_workflow.py          (terminal 3)       31 passed, 0 failed
 ```
 

@@ -68,6 +68,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── FORMATS.md           # JSON/XML/YAML content negotiation
 │   ├── SECURITY_PLAN.md     # roles, ownership, public/private routes, login (Build 3)
 │   ├── QA_PLAN.md           # Build 3 test plan
+│   ├── qa/                  # manual test sheet; each QA run saves its evidence here
 │   ├── CineCritique.postman_collection.json  # Postman/Newman tests
 │   ├── evidence/            # saved test results
 │   ├── BUILD1_HANDOFF.md    # Build 1 checks
@@ -175,7 +176,7 @@ on macOS/Linux use `cp` instead of `copy`.
 
    | Command | Last line |
    |---|---|
-   | `php bin/consumer.php` | `129 passed, 0 failed` |
+   | `php bin/consumer.php` | `131 passed, 0 failed` |
    | `newman run ...` | 101 requests, 176 assertions, 0 failed |
    | `python tests/contract_check.py` | `50 responses match the contract, 0 do not` |
    | `python tests/format_matrix.py` | `85 of 85 checks pass, 0 do not` |
@@ -442,7 +443,7 @@ php bin/consumer.php
 php bin/consumer.php --base=http://localhost:8081   :: another server, e.g. the empty test database
 ```
 
-It prints `[PASS]` or `[FAIL]` for each check and ends with `129 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
+It prints `[PASS]` or `[FAIL]` for each check and ends with `131 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
 
 ### Web pages and dashboard workflow (browser)
 
@@ -487,6 +488,20 @@ php tests/composite_check.php
 | slow | waits 6 s | `unavailable`, `timeout` after about 3 s |
 
 Every scenario must return **200 with our own movie and reviews**. Only the `tmdb` part changes, and no request waits longer than about 3 seconds. The script prints a table plus the matching `logs/app.log` line for each one, and ends with `11 of 11 scenarios behaved as expected` (exit code 0). It needs a `TMDB_API_KEY` in `config.local.php`; any value works, because the fake ignores it.
+
+## QA run (evidence for the QA report)
+
+One command runs every automated test of `docs/QA_PLAN.md` on a fresh seed and saves the evidence for the exact commit you are on. Stop `composer start` and `composer client` first: the script starts its own servers (ports 8080 and 5500).
+
+```bat
+git status                  :: must be clean: evidence belongs to a commit
+php bin/qa-run.php
+php bin/qa-run.php --only consumer,newman   :: just some suites
+```
+
+It resets the database before each suite and writes `docs/qa/<date>_<commit>/`: every suite's output, the Newman reports, SQL row checks, browser screenshots, `results.md` (every test ID: pass / fail / not run) and `bugs.md` (an issue draft for each failure). Exit code 0 = no suite failed, 1 = a failure, 2 = it could not start. A suite whose tool is missing (Newman, Playwright, git history for the migration check) is listed as NOT RUN with the reason, never as passed. The four manual tests are in [docs/qa/MANUAL_TESTS.md](docs/qa/MANUAL_TESTS.md).
+
+Single checks you can also run alone: `php tests/qa_baseline.php`, `php tests/edge_checks.php`, `php tests/migration_check.php`, `php tests/sql_checks.php --snapshot FILE` / `--compare FILE` / `--credentials`.
 
 ## Testing
 

@@ -24,15 +24,15 @@ declare(strict_types=1);
 // "Rollback check ..."). Needs the database settings of Database/config.local.php, PHP's curl extension and
 // `composer install`. Starts its own fake TMDB on --fake-port (default 8765).
 // Exit code 0 = all good, 1 = something failed, 2 = the environment is not ready.
-// Writes docs/evidence/rollback_check.md (the row counts) unless --no-evidence is given.
+// Writes docs/evidence/rollback_check.md (the row counts), or the file given with --evidence=FILE, unless --no-evidence is given.
 
 use App\External\TmdbClient;
 use App\External\TmdbImporter;
 use App\Logging\Logger;
 
-$opts = getopt('', ['base:', 'fake-port:', 'no-evidence', 'help']);
+$opts = getopt('', ['base:', 'fake-port:', 'evidence:', 'no-evidence', 'help']);
 if (isset($opts['help'])) {
-    echo "Usage: php tests/rollback_check.php [--base=http://localhost:8080] [--fake-port=8765] [--no-evidence]\n";
+    echo "Usage: php tests/rollback_check.php [--base=http://localhost:8080] [--fake-port=8765] [--evidence=FILE | --no-evidence]\n";
     exit(0);
 }
 $base = rtrim($opts['base'] ?? 'http://localhost:8080', '/');
@@ -419,8 +419,9 @@ if (!isset($opts['no-evidence'])) {
         $md .= '| ' . implode(' | ', array_map(fn ($c) => str_replace('|', '/', (string) $c), $row)) . " |\n";
     }
     $md .= "\nResult: **{$passed} checks passed, {$failed} failed.**\n";
-    file_put_contents($root . '/docs/evidence/rollback_check.md', $md);
-    echo "\nEvidence written to docs/evidence/rollback_check.md\n";
+    $target = (string) ($opts['evidence'] ?? $root . '/docs/evidence/rollback_check.md');
+    file_put_contents($target, $md);
+    echo "\nEvidence written to " . ($opts['evidence'] ?? 'docs/evidence/rollback_check.md') . "\n";
 }
 
 echo "\n{$passed} passed, {$failed} failed\n";

@@ -5,7 +5,7 @@ Reseed first (`php bin/db-reset.php`, or import `Database/schema.sql` then `Data
 
 | Suite | Run | Result when everything works |
 |---|---|---|
-| `bin/consumer.php`, section 7 | `php bin/consumer.php` | `129 passed, 0 failed` |
+| `bin/consumer.php`, section 7 | `php bin/consumer.php` | `131 passed, 0 failed` |
 | Postman folder "8. Security" | `newman run docs/CineCritique.postman_collection.json` | `0 failed` (whole collection: 101 requests, 176 assertions) |
 
 Save evidence for the QA report: `php bin/consumer.php > docs/evidence/security_consumer.txt` and
