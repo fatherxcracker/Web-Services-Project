@@ -141,9 +141,10 @@ A test **passes** only when the status code, the response body **and** (for writ
 |---|---|---|---|
 | UI-01 | Guest browses movies and opens a movie page | works; review form and "Add to watchlist" hidden | M |
 | UI-02 | Log in, write a review, add to watchlist, change status, log out | works end to end | M |
-| UI-03 | Logged in as Pat, try to edit Rita's review | clear "not allowed" message (403) | M |
+| UI-03 | Logged in as Sam in the `client/` dashboard, press Edit and Delete on Pat's review | clear `403 FORBIDDEN` message; the review is unchanged (the web pages hide those buttons) | M |
 | UI-04 | Curator adds and edits a movie in the `client/` dashboard (port 5500) | works; CORS preflight 204 in DevTools | M |
-| UI-05 | `php bin/consumer.php` | all checks pass, exit code 0 | A |
+| UI-05 | `php bin/consumer.php` (section 8: log in, review, watchlist, composite, log out, then sam tries pat's review) | all checks pass, exit code 0; 401, 403, 409, 429 and a TMDB answer all met and handled | A |
+| UI-06 | `python tests/pages_workflow.py`: web pages and dashboard in a browser | allowed workflow works; 401, 403, 409, 429 and "TMDB details unavailable" shown as designed; no JavaScript errors | A |
 
 ## 5. Entry and exit criteria
 

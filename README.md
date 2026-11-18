@@ -99,6 +99,8 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── log_check.php        # safe logging: no tokens, passwords or keys in logs/app.log
 │   ├── concurrency_check.php # identical requests at the same moment: one 201, the rest 409, one row
 │   ├── rollback_check.php   # forced failures (movie DELETE, TMDB importer): nothing half-changed, row counts before/after
+│   ├── pages_workflow.py    # a browser (Playwright) drives the web pages and the dashboard: allowed and denied workflow
+│   ├── requirements-browser.txt # Python packages for pages_workflow.py
 │   ├── requirements.txt     # Python packages for the contract check and the format matrix
 │   └── fake-tmdb/router.php # TEST DOUBLE: fake TMDB server with fixture data
 ├── composer.json            # dependencies + scripts: start, client, reset-db
@@ -173,7 +175,7 @@ on macOS/Linux use `cp` instead of `copy`.
 
    | Command | Last line |
    |---|---|
-   | `php bin/consumer.php` | `106 passed, 0 failed` |
+   | `php bin/consumer.php` | `129 passed, 0 failed` |
    | `newman run ...` | 101 requests, 176 assertions, 0 failed |
    | `python tests/contract_check.py` | `50 responses match the contract, 0 do not` |
    | `python tests/format_matrix.py` | `85 of 85 checks pass, 0 do not` |
@@ -181,6 +183,7 @@ on macOS/Linux use `cp` instead of `copy`.
    | `php tests/log_check.php` | `RESULT: clean, nothing sensitive found` |
    | `php tests/concurrency_check.php` | `61 passed, 0 failed` (needs the parallel server below) |
    | `php tests/rollback_check.php` | `42 passed, 0 failed` |
+   | `python tests/pages_workflow.py` | `31 passed, 0 failed` (needs `composer client` running and a one-time browser setup, see the section below) |
 
    **Concurrency check.** `composer start` handles one request at a time, so two identical requests can never
    overlap. To test the real race (both pass the "already exists?" check and only the database's UNIQUE key
@@ -429,6 +432,8 @@ The **Request log** at the bottom lists every call with its status and `X-Reques
 4. **Errors:** 404, 422 with field details, 400 for broken JSON, 406, and the `requestId` matching `X-Request-Id`
 5. **XML and YAML:** the same movie in XML and in YAML has the same data as in JSON, and errors come back in YAML too
 6. **XML input:** creates a movie with an XML body and checks it was saved exactly like JSON (title `1984` stays text); broken XML and XXE give 400, a YAML body gives 415
+7. **Security:** guest, bad token, wrong role, other people's reviews and watchlists, admin, duplicate register (409), the login limit (429) and a token after logout
+8. **Workflow:** pat logs in, reviews, adds to the watchlist, reads the composite and logs out; then sam tries pat's review and gets 403. The run ends by checking that it met and handled 401, 403, 409, 429 and a TMDB answer (ok or unavailable)
 
 With `composer start` running, open a second terminal in the project folder:
 
@@ -437,7 +442,18 @@ php bin/consumer.php
 php bin/consumer.php --base=http://localhost:8081   :: another server, e.g. the empty test database
 ```
 
-It prints `[PASS]` or `[FAIL]` for each check and ends with e.g. `36 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
+It prints `[PASS]` or `[FAIL]` for each check and ends with `129 passed, 0 failed`. Exit code 0 means everything passed, 1 means a check failed, and 2 means the API isn't running or can't reach MariaDB (it then stops straight away and names the request ID to look up in `logs/app.log`).
+
+### Web pages and dashboard workflow (browser)
+
+`tests/pages_workflow.py` does the same allowed-then-denied story in a real browser (Chromium, driven by Playwright): the web pages on port 8080 (log in, review, watchlist, 409, a dead token, 429, TMDB unavailable) and the dashboard on port 5500 (401 as a guest, 403 on another user's review, 409). One-time setup inside the `.venv`:
+
+```
+pip install -r tests/requirements-browser.txt
+playwright install chromium
+```
+
+Then, with `composer start` and `composer client` running and fresh data (`php bin/db-reset.php`): `python tests/pages_workflow.py` ends with `31 passed, 0 failed`. Add `--headed` to watch it, or `--screenshots docs/evidence/pages_workflow` to save a PNG per step. How each status is handled and a 5-minute hands-on version: [docs/CONSUMER_WORKFLOWS.md](docs/CONSUMER_WORKFLOWS.md).
 
 ## Contract check (OpenAPI)
 
