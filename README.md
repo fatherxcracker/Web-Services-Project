@@ -67,6 +67,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── openapi.yaml         # API specification
 │   ├── FORMATS.md           # JSON/XML/YAML content negotiation
 │   ├── SECURITY_PLAN.md     # roles, ownership, public/private routes, login (Build 3)
+│   ├── DEMO_SCRIPT.md       # the Build 3 demonstration, step by step
 │   ├── DEPLOYMENT.md        # production checklist and Apache steps
 │   ├── QA_PLAN.md           # Build 3 test plan
 │   ├── qa/                  # manual test sheet; each QA run saves its evidence here
@@ -489,6 +490,10 @@ php tests/composite_check.php
 | slow | waits 6 s | `unavailable`, `timeout` after about 3 s |
 
 Every scenario must return **200 with our own movie and reviews**. Only the `tmdb` part changes, and no request waits longer than about 3 seconds. The script prints a table plus the matching `logs/app.log` line for each one, and ends with `11 of 11 scenarios behaved as expected` (exit code 0). It needs a `TMDB_API_KEY` in `config.local.php`; any value works, because the fake ignores it.
+
+## Demo script (Build 3)
+
+[docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) is the 15-minute demonstration, step by step, with the commands to type, the real answers to expect and a fallback for each part. It starts from a fresh clone of the `build-3` tag. Helpers: `source bin/demo-env.sh` (short `tok`, `pp`, `rid` commands for curl) and `php bin/sql.php "SELECT ..."` (read-only SQL, for showing database rows on any machine).
 
 ## Deployment readiness
 
