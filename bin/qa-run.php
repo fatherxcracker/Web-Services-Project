@@ -114,10 +114,13 @@ function lastLine(string $file): string
 
 function portOpen(int $port): bool
 {
-    $s = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.3);
-    if ($s) {
-        fclose($s);
-        return true;
+    // "localhost" is IPv6 (::1) on many Macs and IPv4 elsewhere: look at both
+    foreach (['127.0.0.1', '[::1]'] as $host) {
+        $s = @fsockopen($host, $port, $errno, $errstr, 0.3);
+        if ($s) {
+            fclose($s);
+            return true;
+        }
     }
     return false;
 }
