@@ -1,0 +1,37 @@
+# CineCritique on Apache: send every request that is not a real file to the front controller (index.php).
+# Needs mod_rewrite and "AllowOverride All" (or at least FileInfo, Options, Limit) for this folder.
+# Point the Apache DocumentRoot at THIS folder (public/). If you can only use the project root, see ../.htaccess.
+
+Options -Indexes -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # --- HTTPS: uncomment these 3 lines once the site has a certificate (docs/DEPLOYMENT.md) ---
+    # RewriteCond %{HTTPS} !=on
+    # RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Apache with CGI / FastCGI does not pass the Authorization header to PHP; without this line every
+    # bearer token is ignored and every protected request answers 401.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # real files (movies.html, assets/...) are served as they are; everything else is the API
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# never serve hidden files (.git, .env, .htaccess)
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header unset X-Powered-By
+    Header always unset X-Powered-By
+    Header always set X-Content-Type-Options "nosniff"
+    # HTTPS only: tell browsers to stay on HTTPS (uncomment together with the redirect above; browsers ignore it over http)
+    # Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
