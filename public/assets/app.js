@@ -189,6 +189,10 @@ const TMDB_REASONS = {
     not_found: 'TMDB does not know this title',
     timeout: 'TMDB took too long to answer',
     rate_limited: 'TMDB asked us to slow down',
+    unreachable: 'TMDB could not be reached',
+    unauthorized: 'TMDB refused our key',
+    upstream_error: 'TMDB had an error',
+    bad_response: 'TMDB sent data we could not use',
 };
 
 async function loadMovie(id) {

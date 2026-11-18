@@ -1,0 +1,5 @@
+# Extra tools for tests/pages_workflow.py (a real browser drives the web pages and the dashboard)
+#   pip install -r tests/requirements-browser.txt
+#   playwright install chromium
+playwright>=1.40
+requests>=2.31

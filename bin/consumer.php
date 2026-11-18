@@ -18,6 +18,9 @@ declare(strict_types=1);
 //   6. XML request bodies are read like JSON ones
 //   7. security: guest, bad token, wrong role, other user's data, owner, admin, duplicate
 //      register (409), login rate limit (429), a token after logout, and no changed data after a denial
+//   8. workflow (issue #83): one user logs in, reviews, adds to the watchlist, reads the composite and
+//      logs out (allowed); then another user tries that review and gets 403. The run ends by checking
+//      that this client met, and handled, 401, 403, 409, 429 and a TMDB answer (ok or unavailable)
 // Exit code 0 = every check passed, 1 = something failed, 2 = the API is not running
 // or can't reach its database.
 
@@ -96,6 +99,7 @@ function request(string $method, string $url, array $headers, ?string $body): ar
     }
 
     $decoded = json_decode($responseBody, true);
+    $GLOBALS['observed'][$status] = ($GLOBALS['observed'][$status] ?? 0) + 1;
 
     return [
         'status'  => $status,
@@ -111,6 +115,7 @@ function request(string $method, string $url, array $headers, ?string $body): ar
 
 $passed = 0;
 $failed = 0;
+$observed = [];   // HTTP status => how many times the API answered with it (section 8 reports it)
 
 function section(string $title): void
 {
@@ -503,6 +508,81 @@ try {
         }
         $moviesAfter = api('GET', '/v1/movies?limit=1')['json']['metadata']['totalItems'] ?? null;
         check($moviesBefore !== null && $moviesAfter === $moviesBefore, "the movie count is back to {$moviesBefore} ({$moviesAfter})");
+    }
+
+    // -----------------------------------------------------------------------------------
+    // 8. workflow (issue #83): the allowed path, then the denied one. Written as a story a
+    //    client would tell: pat logs in, reviews, adds to the watchlist, reads the details,
+    //    logs out. Then sam tries pat's review and is refused.
+    // -----------------------------------------------------------------------------------
+    section('8. Workflow: an allowed path, then a denied one');
+
+    $wf = api('POST', '/v1/movies', ['title' => 'Workflow Test Movie', 'type' => 'movie', 'releaseYear' => 2024], $curator);
+    $wfId = $wf['json']['id'] ?? null;
+    check($wf['status'] === 201 && is_int($wfId), "a movie to work on: POST /v1/movies as a curator -> {$wf['status']}");
+
+    if (is_int($wfId)) {
+        $tmdbSeen = null;
+        try {
+            echo "  -- allowed: pat logs in, reviews, adds to the watchlist, reads the details, logs out --\n";
+            $tok = login('pat@example.com', 'pat-demo-2026');
+            $me = api('GET', '/v1/auth/me', null, $tok);
+            $wfPat = (int) ($me['json']['id'] ?? 0);
+            check($me['status'] === 200 && $wfPat > 0, "who am I: GET /v1/auth/me -> {$me['status']} ({$me['json']['username']})" );
+
+            $res = api('POST', "/v1/movies/{$wfId}/reviews", ['rating' => 8, 'body' => 'Workflow review'], $tok);
+            $wfReview = $res['json']['id'] ?? null;
+            check($res['status'] === 201 && is_int($wfReview) && ($res['json']['userId'] ?? null) === $wfPat, "write a review -> {$res['status']} (author #{$wfPat} from the token)");
+
+            $res = api('POST', '/v1/me/watchlist', ['movieId' => $wfId, 'status' => 'planned'], $tok);
+            check($res['status'] === 201, "add the movie to my watchlist -> {$res['status']}");
+
+            $res = api('GET', "/v1/movies/{$wfId}/details", null, $tok);
+            $d = $res['json'] ?? [];
+            check($res['status'] === 200 && ($d['movie']['id'] ?? null) === $wfId, "read the composite details -> {$res['status']}");
+            check(($d['reviews']['totalItems'] ?? 0) === 1 && ($d['reviews']['latest'][0]['id'] ?? null) === $wfReview, 'the details already show my review');
+            $tmdbSeen = $d['tmdb']['status'] ?? null;
+            if ($tmdbSeen === 'ok') {
+                check(isset($d['tmdb']['data']), 'TMDB answered: its data is in the response');
+            } else {
+                $why = $d['tmdb']['reason'] ?? null;
+                check($tmdbSeen === 'unavailable' && is_string($why) && isset($d['movie'], $d['reviews']), "TMDB unavailable ({$why}) is handled: our movie and reviews still came back");
+            }
+
+            // the same actions again: the API must answer 409, not 500, and keep one row
+            $res = api('POST', "/v1/movies/{$wfId}/reviews", ['rating' => 9, 'body' => 'Again'], $tok);
+            expectDenied($res, 409, 'CONFLICT', 'a second review of the same movie');
+            $res = api('POST', '/v1/me/watchlist', ['movieId' => $wfId, 'status' => 'watched'], $tok);
+            expectDenied($res, 409, 'CONFLICT', 'the same movie on the watchlist again');
+            $count = api('GET', "/v1/movies/{$wfId}/reviews")['json']['metadata']['totalItems'] ?? null;
+            check($count === 1, "still exactly 1 review ({$count})");
+
+            $res = api('POST', '/v1/auth/logout', null, $tok);
+            check($res['status'] === 204, "log out -> {$res['status']}");
+            expectDenied(api('GET', '/v1/auth/me', null, $tok), 401, 'UNAUTHORIZED', 'the same token after logout');
+
+            echo "  -- denied: sam tries pat's review --\n";
+            $samTok = login('sam@example.com', 'sam-demo-2026');
+            if (is_int($wfReview)) {
+                expectDenied(api('PUT', "/v1/reviews/{$wfReview}", ['rating' => 1, 'body' => 'Hijacked'], $samTok), 403, 'FORBIDDEN', "sam PUT pat's review #{$wfReview}");
+                expectDenied(api('DELETE', "/v1/reviews/{$wfReview}", null, $samTok), 403, 'FORBIDDEN', "sam DELETE pat's review #{$wfReview}");
+                expectDenied(api('PUT', "/v1/reviews/{$wfReview}", ['rating' => 1, 'body' => 'Hijacked']), 401, 'UNAUTHORIZED', 'a guest PUT pat\'s review');
+                $got = api('GET', "/v1/reviews/{$wfReview}");
+                check($got['status'] === 200 && ($got['json']['body'] ?? '') === 'Workflow review' && ($got['json']['rating'] ?? 0) === 8, "pat's review is unchanged after the denials");
+            }
+            api('POST', '/v1/auth/logout', null, $samTok);
+        } finally {
+            $res = api('DELETE', "/v1/movies/{$wfId}", null, $admin);
+            check($res['status'] === 204, "cleanup: admin DELETE /v1/movies/{$wfId} -> {$res['status']}");
+        }
+    }
+
+    // by now the sections above have also met 401 and 429. One line says what this client handled.
+    ksort($observed);
+    info('statuses this client received: ' . implode(' ', array_map(fn ($s, $n) => "{$s}x{$n}", array_keys($observed), $observed)));
+    $needed = [401 => 'UNAUTHORIZED (not logged in)', 403 => 'FORBIDDEN (not yours)', 409 => 'CONFLICT (already exists)', 429 => 'RATE_LIMITED (Retry-After)'];
+    foreach ($needed as $status => $meaning) {
+        check(isset($observed[$status]), "the client met {$status} {$meaning} and checked the answer");
     }
 } catch (Throwable $e) {
     $failed++;
