@@ -287,6 +287,16 @@ try {
     $res = api('GET', '/v1/movies?sort=director');
     check($res['status'] === 422, "unknown sort -> {$res['status']} " . errorCode($res));
 
+    // QA plan REG-06: every bad list parameter is listed in one 422
+    $res = api('GET', '/v1/movies?type=cartoon&sort=director&yearFrom=2020&yearTo=1990');
+    $fields = array_column($res['json']['error']['details'] ?? [], 'field');
+    check($res['status'] === 422 && count(array_intersect($fields, ['type', 'sort', 'yearFrom'])) === 3,
+        "type=cartoon, sort=director and yearFrom after yearTo -> {$res['status']}, fields: " . implode(', ', $fields));
+
+    // QA plan REG-07: an absurd page number is an empty page, never a 500
+    $res = api('GET', '/v1/movies?page=1e30');
+    check($res['status'] === 200 && ($res['json']['data'] ?? null) === [], "page=1e30 -> {$res['status']} with an empty page");
+
     $res = api('GET', '/v1/movies/1', null, ['Accept' => 'text/csv']);
     check($res['status'] === 406 && errorCode($res) === 'NOT_ACCEPTABLE', "Accept: text/csv -> {$res['status']} " . errorCode($res));
 
