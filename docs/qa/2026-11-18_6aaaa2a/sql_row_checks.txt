@@ -1,0 +1,45 @@
+Snapshot of the seed state saved: 4 users, 11 movies, 14 reviews, 4 watchlist_items
+== after bin/consumer.php ==
+SQL row checks
+
+== the data is back to the seed state ==
+  [PASS] users            4 rows before, 4 now, rows identical
+  [PASS] movies           11 rows before, 11 now, rows identical
+  [PASS] reviews          14 rows before, 14 now, rows identical
+  [PASS] watchlist_items  4 rows before, 4 now, rows identical
+
+== passwords and tokens ==
+  [PASS] users.password_hash: 4 of 4 are bcrypt hashes ($2y$, 60 characters)
+  [PASS] no password is stored as plain text (0 rows contain a demo password)
+  [PASS] api_tokens.token_hash: 4 of 4 are 64-character hex values (SHA-256 hashes)
+  [PASS] api_tokens has no column that could hold the token itself (columns: created_at, expires_at, token_hash, user_id)
+
+== the rate-limit test touched only addresses nobody owns ==
+  [PASS] login_attempts: 5 rows, 0 for a real account
+
+== database rules ==
+  [PASS] no user has two reviews of the same movie
+  [PASS] every rating is between 1 and 10
+  [PASS] no review without its movie
+  [PASS] no watchlist entry without its movie
+  [PASS] every watchlist status is planned, watching or watched
+
+14 passed, 0 failed
+
+== after tests/contract_check.py (registers contract_user) ==
+SQL row checks
+
+== passwords and tokens ==
+  [PASS] users.password_hash: 5 of 5 are bcrypt hashes ($2y$, 60 characters)
+  [PASS] no password is stored as plain text (0 rows contain a demo password)
+  [PASS] api_tokens.token_hash: 2 of 2 are 64-character hex values (SHA-256 hashes)
+  [PASS] api_tokens has no column that could hold the token itself (columns: created_at, expires_at, token_hash, user_id)
+
+== database rules ==
+  [PASS] no user has two reviews of the same movie
+  [PASS] every rating is between 1 and 10
+  [PASS] no review without its movie
+  [PASS] no watchlist entry without its movie
+  [PASS] every watchlist status is planned, watching or watched
+
+9 passed, 0 failed

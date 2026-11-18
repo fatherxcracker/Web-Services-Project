@@ -1,0 +1,60 @@
+CineCritique rollback check -> http://localhost:8080
+(counts below are movies / reviews / watchlist_items / users)
+
+== 1. movie DELETE fails halfway (INT-04, INT-05) ==
+  [PASS] test movie #12 has 1 movie row, 2 reviews, 2 watchlist entries
+  [PASS] DELETE with a forced failure on the last step -> 500 INTERNAL_ERROR
+  [PASS] the 500 body shows no database message
+  [PASS] rolled back: the movie, its 2 reviews and its 2 watchlist entries are all still there
+  [PASS] every table identical before and after (12 / 16 / 6 / 4 -> 12 / 16 / 6 / 4)
+  [PASS] the same DELETE without the failure -> 204
+  [PASS] all three tables cleaned up (INT-04)
+  [PASS] exactly 1 movie, 2 reviews and 2 watchlist entries gone, nothing else (12 / 16 / 6 / 4 -> 11 / 14 / 4 / 4)
+  [PASS] repeating the DELETE -> 404, nothing changes (safe to repeat)
+
+== 2. rejected writes change nothing (INT-06) ==
+  [PASS] setup: pat reviews the test movie (201)
+  [PASS] setup: pat adds the test movie to the watchlist (201)
+  [PASS] create a movie with invalid fields               -> 422 (expected 422), tables unchanged
+  [PASS] create a movie, no token                         -> 401 (expected 401), tables unchanged
+  [PASS] create a movie as a level-1 user                 -> 403 (expected 403), tables unchanged
+  [PASS] create a movie with broken JSON                  -> 400 (expected 400), tables unchanged
+  [PASS] create a movie with a text/plain body            -> 415 (expected 415), tables unchanged
+  [PASS] update a movie as a level-1 user                 -> 403 (expected 403), tables unchanged
+  [PASS] update an unknown movie                          -> 404 (expected 404), tables unchanged
+  [PASS] delete a movie as the curator                    -> 403 (expected 403), tables unchanged
+  [PASS] delete a movie, no token                         -> 401 (expected 401), tables unchanged
+  [PASS] delete an unknown movie as admin                 -> 404 (expected 404), tables unchanged
+  [PASS] register with an existing email                  -> 409 (expected 409), tables unchanged
+  [PASS] register with invalid fields                     -> 422 (expected 422), tables unchanged
+  [PASS] second review of the same movie                  -> 409 (expected 409), tables unchanged
+  [PASS] review with rating 11                            -> 422 (expected 422), tables unchanged
+  [PASS] review of an unknown movie                       -> 404 (expected 404), tables unchanged
+  [PASS] edit another user's review                       -> 403 (expected 403), tables unchanged
+  [PASS] delete another user's review                     -> 403 (expected 403), tables unchanged
+  [PASS] add a movie that is already on the watchlist     -> 409 (expected 409), tables unchanged
+  [PASS] add to another user's watchlist                  -> 403 (expected 403), tables unchanged
+  [PASS] add an unknown movie to the watchlist            -> 422 (expected 422), tables unchanged
+
+== 3. TMDB importer: one transaction per page ==
+-- 3a. database failure in the middle of a page
+  [PASS] import stops with a database error: PDOException
+  [PASS] every table identical before and after (13 / 15 / 5 / 4 -> 13 / 15 / 5 / 4)
+  [PASS] the title we already had was NOT filled in (its UPDATE was undone)
+  [PASS] the titles inserted before the failure are gone (1 fixture row left: the one we put there)
+-- 3b. the same import without the failure, then once more
+  [PASS] import of 2 pages: {"inserted":9,"updated":1,"unchanged":0,"failed":0}, 10 fixture rows
+  [PASS] the same import again: {"inserted":0,"updated":0,"unchanged":10,"failed":0}, nothing changed (safe to retry)
+-- 3c. TMDB fails on page 2
+  [PASS] TMDB answers 500 on page 2: page 1 saved (5 of 5 titles), page 2 nothing (0 titles), failed=1
+  [PASS] exactly 5 new rows (12 / 15 / 5 / 4 -> 17 / 15 / 5 / 4)
+  [PASS] run again when TMDB works: {"inserted":5,"updated":0,"unchanged":5,"failed":0} (page 1 not duplicated, page 2 added)
+-- 3d. TMDB sends broken data
+  [PASS] broken list data: {"inserted":0,"updated":0,"unchanged":0,"failed":1}, nothing changed
+
+== cleanup ==
+  [PASS] test data and temporary triggers removed (0 rows, 0 triggers left)
+
+Evidence written to /Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/docs/qa/2026-11-18_6aaaa2a/rollback_check.md
+
+42 passed, 0 failed

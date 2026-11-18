@@ -1,0 +1,40 @@
+newman
+
+CineCritique API (Build 2)
+
+❏ 1. Build 1 regression (item GET, list GET)
+↳ GET movie 1
+  GET http://localhost:8080/v1/movies/1 [200 OK, 487B, 13ms]
+  ✓  status is 200
+  ✓  is movie 1
+  ✓  has title
+
+↳ GET movie 9999 (404)
+  GET http://localhost:8080/v1/movies/9999 [404 Not Found, 323B, 4ms]
+  ✓  status is 404
+  ✓  structured error with request id
+
+↳ GET movie list
+  GET http://localhost:8080/v1/movies [200 OK, 1.76kB, 2ms]
+  ✓  status is 200
+  ✓  envelope
+
+┌─────────────────────────┬─────────────────┬─────────────────┐
+│                         │        executed │          failed │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│              iterations │               1 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│                requests │               3 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│            test-scripts │               3 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│      prerequest-scripts │               3 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│              assertions │               7 │               0 │
+├─────────────────────────┴─────────────────┴─────────────────┤
+│ total run duration: 58ms                                    │
+├─────────────────────────────────────────────────────────────┤
+│ total data received: 1.96kB (approx)                        │
+├─────────────────────────────────────────────────────────────┤
+│ average response time: 6ms [min: 2ms, max: 13ms, s.d.: 4ms] │
+└─────────────────────────────────────────────────────────────┘

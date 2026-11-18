@@ -1,0 +1,37 @@
+CineCritique migration check (INT-07): Build 1 database -> migration 002 -> migration 003, each run twice
+
+== 1. the Build 1 database ==
+  [PASS] Build 1 schema.sql + seed.sql (commit 72d98c5) loaded into cinecritique_mig_check
+  [PASS] it is a real Build 1 database: no watchlist_items.status, no users.role
+         before: 3 users, 11 movies, 4 watchlist entries, 15 reviews (14 distinct user+movie pairs)
+
+== 2. migration 002 (Build 1 -> Build 2), twice ==
+  [PASS] first run: no error
+  [PASS] watchlist_items.status exists
+  [PASS] every watchlist entry is still there, status "planned"
+  [PASS] the seed titles got their TMDB ids
+  [PASS] second run: no error
+  [PASS] second run changed nothing
+
+== 3. migration 003 (Build 2 -> Build 3), twice ==
+  [PASS] first run: no error
+  [PASS] second run: no error
+  [PASS] second run changed no row in users, movies, reviews or watchlist_items
+
+== 4. no data lost ==
+  [PASS] the 3 Build 1 users are unchanged (id, username, email, level)
+  [PASS] plus the admin account
+  [PASS] every movie is unchanged
+  [PASS] every watchlist entry is unchanged
+  [PASS] reviews: 14 of 15 kept, exactly the oldest of each user + movie pair (documented in 003)
+  [PASS] the four demo accounts have real bcrypt password hashes
+
+== 5. same structure as a fresh install ==
+  [PASS] Database/schema.sql loaded into cinecritique_mig_fresh
+  [PASS] tables: 6, identical to a fresh install
+  [PASS] columns: 32, identical to a fresh install
+  [PASS] indexes: 14, identical to a fresh install
+
+  scratch databases dropped (cinecritique itself was never touched)
+
+21 passed, 0 failed

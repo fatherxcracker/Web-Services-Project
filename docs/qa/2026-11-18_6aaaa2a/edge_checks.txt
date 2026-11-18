@@ -1,0 +1,19 @@
+REG-04: an empty database
+  [PASS] GET /v1/movies on the empty database -> 200
+  [PASS] data is an empty list: []
+  [PASS] metadata.totalItems is 0
+  [PASS] an empty database with page, limit and sort -> 200, empty page
+  [PASS] GET /v1/movies/1 -> 404 NOT_FOUND
+
+REP-08: the database is not available
+  [PASS] GET  /v1/movies               JSON -> 500, standard error shape, nothing leaked
+  [PASS] GET  /v1/movies/1             JSON -> 500, standard error shape, nothing leaked
+  [PASS] GET  /v1/movies/1/details     JSON -> 500, standard error shape, nothing leaked
+  [PASS] GET  /v1/movies/1/reviews     JSON -> 500, standard error shape, nothing leaked
+  [PASS] POST /v1/auth/login           JSON -> 500, standard error shape, nothing leaked
+  [PASS] GET  /v1/movies               XML -> 500, standard error shape, nothing leaked
+  [PASS] the real reason is in logs/app.log under the same request ID: 500 GET /v1/movies PDOException: SQLSTATE[HY000] [1049] Unknown database 'cinecritique_missing_45cc2...
+
+  scratch database cinecritique_test dropped (cinecritique itself was never touched)
+
+12 passed, 0 failed

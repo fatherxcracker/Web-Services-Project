@@ -1,0 +1,85 @@
+CineCritique concurrency check -> http://localhost:8080 (20 identical requests at once, 10 rounds)
+
+== round 1 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_48f11ff1@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+== round 2 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_bd42d7a8@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+== round 3 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_7fd5a8f8@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+== round 4 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_6fadf278@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+== round 5 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_9e3bf0d6@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+== round 6 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_157adcf9@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+== round 7 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_48489078@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+== round 8 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_594662ea@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+== round 9 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_c67f6791@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+== round 10 of 10 ==
+  [PASS] register: 201 x1, 409 x19
+  [PASS] register: 1 row in users for race_f8afef63@example.com
+  [PASS] review: 201 x1, 409 x19
+  [PASS] review: 1 row in reviews, the API lists 1
+  [PASS] watchlist: 201 x1, 409 x19
+  [PASS] watchlist: 1 row in watchlist_items, the API lists 1
+
+  [PASS] no request ended in a 500 (0 did)
+
+61 passed, 0 failed

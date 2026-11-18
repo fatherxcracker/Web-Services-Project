@@ -1,0 +1,31 @@
+Composite check: GET /v1/movies/1/details against a FAKE TMDB (test double, fixture data)
+
+      scenario      fake TMDB does            HTTP  tmdb                          time   our data
+-------------------------------------------------------------------------------------------------
+PASS  ok            normal answer             200   ok                            0.0 s  yes     
+PASS  malformed     broken JSON               200   unavailable / bad_response    0.0 s  yes     
+PASS  wrongshape    JSON with no title        200   unavailable / bad_response    0.0 s  yes     
+PASS  oversized     1.2 MB body (limit 1 MB)  200   unavailable / bad_response    0.0 s  yes     
+PASS  quota         429 rate limit            200   unavailable / rate_limited    0.0 s  yes     
+PASS  unauthorized  401 bad API key           200   unavailable / unauthorized    0.0 s  yes     
+PASS  notfound      404 unknown id            200   unavailable / not_found       0.0 s  yes     
+PASS  servererror   500 server error          200   unavailable / upstream_error  0.0 s  yes     
+PASS  redirect      302 to another host       200   unavailable / upstream_error  0.0 s  yes     
+PASS  down          nothing listening         200   unavailable / unreachable     0.0 s  yes     
+PASS  slow          waits 6 s (timeout is 3)  200   unavailable / timeout         3.0 s  yes     
+
+Server log line for each scenario (logs/app.log, found by the request ID):
+  ok            INFO [ba3ea3732a18d267] TMDB GET /movie/11 -> 200 1ms
+  malformed     WARNING [2a0d5c1d977f70a1] TMDB GET /movie/11 -> 200 0ms (unusable body)
+  wrongshape    WARNING [a61091858a9a94a9] TMDB movie/11: unexpected data shape (no valid id or title)
+  oversized     WARNING [e9bfe0862f90050b] TMDB GET /movie/11 -> bad_response 4ms (response too large)
+  quota         WARNING [8bc71eab00d1914a] TMDB GET /movie/11 -> 429 0ms
+  unauthorized  WARNING [f3a356eaaa0a4746] TMDB GET /movie/11 -> 401 0ms
+  notfound      WARNING [8153e682aacebeb5] TMDB GET /movie/11 -> 404 0ms
+  servererror   WARNING [668ed291e7cb2b06] TMDB GET /movie/11 -> 500 0ms
+  redirect      WARNING [becc661a59e316ad] TMDB GET /movie/11 -> 302 0ms
+  down          WARNING [3b1530cb2b7c7bad] TMDB GET /movie/11 -> unreachable 0ms (Failed to connect to 127.0.0.1 port 9 after 0 ms: Could not connect to server)
+  slow          WARNING [5610b89116f0b615] TMDB GET /movie/11 -> timeout 3003ms
+
+11 of 11 scenarios behaved as expected: HTTP 200, our movie and reviews
+always returned, TMDB problems reported in tmdb.reason, never longer than about 3 seconds.

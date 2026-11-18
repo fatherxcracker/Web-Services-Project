@@ -1,0 +1,503 @@
+newman
+
+CineCritique API (Build 2)
+
+❏ 1. Build 1 regression (item GET, list GET)
+↳ GET movie 1
+  GET http://localhost:8080/v1/movies/1 [200 OK, 487B, 12ms]
+  ✓  status is 200
+  ✓  is movie 1
+  ✓  has title
+
+↳ GET movie 9999 (404)
+  GET http://localhost:8080/v1/movies/9999 [404 Not Found, 323B, 3ms]
+  ✓  status is 404
+  ✓  structured error with request id
+
+↳ GET movie list
+  GET http://localhost:8080/v1/movies [200 OK, 1.76kB, 3ms]
+  ✓  status is 200
+  ✓  envelope
+
+❏ 2. Collection: filter, sort, pagination
+↳ Filtered page (genre=Crime, page 2)
+  GET http://localhost:8080/v1/movies?genre=Crime&limit=2&page=2 [200 OK, 1.04kB, 3ms]
+  ✓  status is 200
+  ✓  page 2, at most 2 rows
+  ✓  links keep the filter
+
+↳ Past the last page (200, empty)
+  GET http://localhost:8080/v1/movies?page=9999 [200 OK, 444B, 3ms]
+  ✓  status is 200
+  ✓  empty data, not an error
+
+↳ Sorted by rating desc
+  GET http://localhost:8080/v1/movies?sort=rating&order=desc [200 OK, 1.84kB, 3ms]
+  ✓  status is 200
+
+↳ Invalid filter (type=cartoon)
+  GET http://localhost:8080/v1/movies?type=cartoon [422 Unprocessable Entity, 402B, 2ms]
+  ✓  status is 422
+  ✓  error shape with field details
+
+↳ Invalid sort (sort=director)
+  GET http://localhost:8080/v1/movies?sort=director [422 Unprocessable Entity, 412B, 2ms]
+  ✓  status is 422
+  ✓  error shape with field details
+
+❏ 3. Movies: create and update
+↳ POST movie (201 + Location)
+  POST http://localhost:8080/v1/auth/login [200 OK, 422B, 167ms]
+  POST http://localhost:8080/v1/movies [201 Created, 407B, 3ms]
+  ✓  status is 201
+  ✓  Location header
+
+↳ POST invalid movie (422)
+  POST http://localhost:8080/v1/movies [422 Unprocessable Entity, 491B, 2ms]
+  ✓  status is 422
+  ✓  error shape with field details
+
+↳ PUT movie (200)
+  PUT http://localhost:8080/v1/movies/12 [200 OK, 377B, 3ms]
+  ✓  status is 200
+  ✓  updated
+
+↳ PUT unknown movie (404)
+  PUT http://localhost:8080/v1/movies/9999 [404 Not Found, 323B, 2ms]
+  ✓  status is 404
+
+❏ 4. Reviews (on the test movie)
+↳ GET reviews of movie 1 (paginated)
+  GET http://localhost:8080/v1/movies/1/reviews?limit=2&minRating=1 [200 OK, 452B, 2ms]
+  ✓  status is 200
+  ✓  envelope and at most 2 rows
+
+↳ GET reviews, invalid minRating (422)
+  GET http://localhost:8080/v1/movies/1/reviews?minRating=15 [422 Unprocessable Entity, 413B, 2ms]
+  ✓  status is 422
+  ✓  error shape with field details
+
+↳ GET reviews of unknown movie (404)
+  GET http://localhost:8080/v1/movies/9999/reviews [404 Not Found, 323B, 2ms]
+  ✓  status is 404
+
+↳ POST review (201 + Location)
+  POST http://localhost:8080/v1/movies/12/reviews [201 Created, 305B, 4ms]
+  ✓  status is 201
+  ✓  Location header
+
+↳ POST same review again (409)
+  POST http://localhost:8080/v1/movies/12/reviews [409 Conflict, 329B, 3ms]
+  ✓  status is 409
+  ✓  conflict error
+
+↳ POST invalid review (422)
+  POST http://localhost:8080/v1/movies/12/reviews [422 Unprocessable Entity, 498B, 3ms]
+  ✓  status is 422
+  ✓  error shape with field details
+
+↳ PUT review (200)
+  PUT http://localhost:8080/v1/reviews/15 [200 OK, 282B, 5ms]
+  ✓  status is 200
+  ✓  rating changed
+
+↳ PUT invalid review (422)
+  PUT http://localhost:8080/v1/reviews/15 [422 Unprocessable Entity, 498B, 3ms]
+  ✓  status is 422
+  ✓  error shape with field details
+
+↳ DELETE review (204)
+  DELETE http://localhost:8080/v1/reviews/15 [204 No Content, 217B, 5ms]
+  ✓  status is 204
+  ✓  no body
+
+↳ DELETE review again (404)
+  DELETE http://localhost:8080/v1/reviews/15 [404 Not Found, 322B, 3ms]
+  ✓  status is 404
+
+❏ 5. Watchlist (user 1, on the test movie)
+↳ GET watchlist of user 1
+  GET http://localhost:8080/v1/users/1/watchlist [200 OK, 390B, 4ms]
+  ✓  status is 200
+  ✓  envelope
+
+↳ GET watchlist, invalid status filter (422)
+  GET http://localhost:8080/v1/users/1/watchlist?status=done [422 Unprocessable Entity, 417B, 4ms]
+  ✓  status is 422
+  ✓  error shape with field details
+
+↳ GET watchlist of unknown user (404)
+  POST http://localhost:8080/v1/auth/login [200 OK, 421B, 172ms]
+  GET http://localhost:8080/v1/users/9999/watchlist [404 Not Found, 322B, 3ms]
+  ✓  status is 404
+
+↳ POST add to watchlist (201)
+  POST http://localhost:8080/v1/users/1/watchlist [201 Created, 362B, 4ms]
+  ✓  status is 201
+  ✓  defaults and fields
+
+↳ POST same movie again (409)
+  POST http://localhost:8080/v1/users/1/watchlist [409 Conflict, 339B, 3ms]
+  ✓  status is 409
+  ✓  conflict error
+
+↳ POST invalid status (422)
+  POST http://localhost:8080/v1/users/1/watchlist [422 Unprocessable Entity, 477B, 3ms]
+  ✓  status is 422
+  ✓  error shape with field details
+
+↳ PUT status (200)
+  PUT http://localhost:8080/v1/users/1/watchlist/12 [200 OK, 321B, 4ms]
+  ✓  status is 200
+  ✓  status changed
+
+↳ GET one watchlist item
+  GET http://localhost:8080/v1/users/1/watchlist/12 [200 OK, 321B, 4ms]
+  ✓  status is 200
+
+↳ DELETE watchlist item (204)
+  DELETE http://localhost:8080/v1/users/1/watchlist/12 [204 No Content, 217B, 4ms]
+  ✓  status is 204
+
+↳ DELETE watchlist item again (404)
+  DELETE http://localhost:8080/v1/users/1/watchlist/12 [404 Not Found, 337B, 3ms]
+  ✓  status is 404
+
+❏ 6. Composite resource
+↳ GET movie 1 details
+  GET http://localhost:8080/v1/movies/1/details [200 OK, 1.75kB, 167ms]
+  ✓  status is 200
+  ✓  our data always present
+  ✓  TMDB part is ok or a controlled failure
+
+↳ GET unknown movie details (404)
+  GET http://localhost:8080/v1/movies/9999/details [404 Not Found, 323B, 5ms]
+  ✓  status is 404
+
+❏ 7. Representation, negotiation, error policy
+↳ GET movie 1 as XML
+  GET http://localhost:8080/v1/movies/1 [200 OK, 657B, 5ms]
+  ✓  status is 200
+  ✓  XML content type
+  ✓  has the title element
+
+↳ GET with unsupported Accept (406)
+  GET http://localhost:8080/v1/movies/1 [406 Not Acceptable, 392B, 3ms]
+  ✓  status is 406
+
+↳ POST with wrong Content-Type (415)
+  POST http://localhost:8080/v1/movies [415 Unsupported Media Type, 393B, 4ms]
+  ✓  status is 415
+
+↳ POST broken JSON (400)
+  POST http://localhost:8080/v1/movies [400 Bad Request, 329B, 5ms]
+  ✓  status is 400
+  ✓  structured error
+
+↳ Preflight OPTIONS from the allowed origin (204)
+  OPTIONS http://localhost:8080/v1/movies/1 [204 No Content, 504B, 4ms]
+  ✓  status is 204
+  ✓  CORS headers
+
+↳ Preflight from another origin (403)
+  OPTIONS http://localhost:8080/v1/movies/1 [403 Forbidden, 343B, 3ms]
+  ✓  status is 403
+
+❏ 8. Security (Build 3): guest, bad token, wrong role, other user, owner, admin, login
+↳ Guest: POST /v1/movies (401)
+  POST http://localhost:8080/v1/movies [401 Unauthorized, 341B, 4ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Guest: PUT /v1/movies/{id} (401)
+  PUT http://localhost:8080/v1/movies/12 [401 Unauthorized, 341B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Guest: DELETE /v1/movies/{id} (401)
+  DELETE http://localhost:8080/v1/movies/12 [401 Unauthorized, 341B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Guest: POST review (401)
+  POST http://localhost:8080/v1/movies/12/reviews [401 Unauthorized, 341B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Guest: PUT /v1/reviews/1 (401)
+  PUT http://localhost:8080/v1/reviews/1 [401 Unauthorized, 341B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Guest: DELETE /v1/reviews/1 (401)
+  DELETE http://localhost:8080/v1/reviews/1 [401 Unauthorized, 341B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Guest: GET /v1/me/watchlist (401)
+  GET http://localhost:8080/v1/me/watchlist [401 Unauthorized, 341B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Guest: GET /v1/users/2/watchlist (401)
+  GET http://localhost:8080/v1/users/2/watchlist [401 Unauthorized, 341B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Guest: POST /v1/users/2/watchlist (401)
+  POST http://localhost:8080/v1/users/2/watchlist [401 Unauthorized, 341B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Guest: GET /v1/auth/me (401)
+  GET http://localhost:8080/v1/auth/me [401 Unauthorized, 341B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+  ✓  WWW-Authenticate header is sent
+
+↳ Guest: POST /v1/auth/logout (401)
+  POST http://localhost:8080/v1/auth/logout [401 Unauthorized, 341B, 2ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Bad token: GET /v1/auth/me (401)
+  GET http://localhost:8080/v1/auth/me [401 Unauthorized, 351B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Bad token: POST /v1/movies (401)
+  POST http://localhost:8080/v1/movies [401 Unauthorized, 351B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Malformed header: Basic instead of Bearer (401)
+  GET http://localhost:8080/v1/auth/me [401 Unauthorized, 371B, 2ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Bad token on a PUBLIC route: GET movie 1 (200, treated as guest)
+  GET http://localhost:8080/v1/movies/1 [200 OK, 487B, 3ms]
+  ✓  status is 200
+
+↳ Pat (level 1): POST /v1/movies (403)
+  POST http://localhost:8080/v1/auth/login [200 OK, 423B, 176ms]
+  POST http://localhost:8080/v1/movies [403 Forbidden, 352B, 2ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Sam (level 2): POST /v1/movies (403)
+  POST http://localhost:8080/v1/auth/login [200 OK, 420B, 163ms]
+  POST http://localhost:8080/v1/movies [403 Forbidden, 352B, 2ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Pat: PUT /v1/movies/{id} (403)
+  PUT http://localhost:8080/v1/movies/12 [403 Forbidden, 352B, 3ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Pat: DELETE /v1/movies/{id} (403)
+  DELETE http://localhost:8080/v1/movies/12 [403 Forbidden, 318B, 2ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Rita (curator): DELETE /v1/movies/{id} (403, admins only)
+  DELETE http://localhost:8080/v1/movies/12 [403 Forbidden, 318B, 3ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Nothing changed: GET the movie (200, genre not "Hacked")
+  GET http://localhost:8080/v1/movies/12 [200 OK, 377B, 2ms]
+  ✓  status is 200
+  ✓  the movie is unchanged
+
+↳ Pat: POST review with someone else's userId in the body (201, author = token)
+  POST http://localhost:8080/v1/movies/12/reviews [201 Created, 301B, 3ms]
+  ✓  status is 201
+  ✓  the author is pat (user 2), not the userId from the body (3)
+
+↳ Sam: PUT pat's review (403)
+  PUT http://localhost:8080/v1/reviews/16 [403 Forbidden, 331B, 2ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Rita: PUT pat's review (403)
+  PUT http://localhost:8080/v1/reviews/16 [403 Forbidden, 331B, 3ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Admin: PUT pat's review (403, admins moderate but do not edit)
+  PUT http://localhost:8080/v1/reviews/16 [403 Forbidden, 331B, 3ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Sam: DELETE pat's review (403)
+  DELETE http://localhost:8080/v1/reviews/16 [403 Forbidden, 331B, 3ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Guest: PUT pat's review (401)
+  PUT http://localhost:8080/v1/reviews/16 [401 Unauthorized, 341B, 2ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Nothing changed: GET pat's review (200, original text)
+  GET http://localhost:8080/v1/reviews/16 [200 OK, 270B, 2ms]
+  ✓  status is 200
+  ✓  body and rating are unchanged
+
+↳ Pat: PUT own review (200)
+  PUT http://localhost:8080/v1/reviews/16 [200 OK, 275B, 3ms]
+  ✓  status is 200
+  ✓  rating is now 9
+
+↳ Admin: DELETE pat's review (204, moderation)
+  DELETE http://localhost:8080/v1/reviews/16 [204 No Content, 217B, 4ms]
+  ✓  status is 204
+
+↳ GET the deleted review (404)
+  GET http://localhost:8080/v1/reviews/16 [404 Not Found, 322B, 3ms]
+  ✓  status is 404
+
+↳ Pat: GET sam's watchlist (403)
+  GET http://localhost:8080/v1/users/3/watchlist [403 Forbidden, 344B, 3ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Pat: POST to sam's watchlist (403)
+  POST http://localhost:8080/v1/users/3/watchlist [403 Forbidden, 344B, 3ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Pat: POST /v1/me/watchlist (201)
+  POST http://localhost:8080/v1/me/watchlist [201 Created, 362B, 5ms]
+  ✓  status is 201
+
+↳ Admin: GET pat's watchlist (200, admins may read)
+  GET http://localhost:8080/v1/users/2/watchlist [200 OK, 514B, 4ms]
+  ✓  status is 200
+
+↳ Admin: PUT in pat's watchlist (403)
+  PUT http://localhost:8080/v1/users/2/watchlist/12 [403 Forbidden, 344B, 3ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Admin: DELETE in pat's watchlist (403)
+  DELETE http://localhost:8080/v1/users/2/watchlist/12 [403 Forbidden, 344B, 3ms]
+  ✓  status is 403
+  ✓  error code is FORBIDDEN
+
+↳ Pat: GET own entry (200, still planned)
+  GET http://localhost:8080/v1/users/2/watchlist/12 [200 OK, 321B, 3ms]
+  ✓  status is 200
+  ✓  status is still planned
+
+↳ Sam: GET own watchlist (200, no entry for the test movie)
+  GET http://localhost:8080/v1/me/watchlist?limit=50 [200 OK, 508B, 4ms]
+  ✓  status is 200
+  ✓  pat's denied POST left nothing in sam's list
+
+↳ Pat: DELETE /v1/me/watchlist/{id} (204)
+  DELETE http://localhost:8080/v1/me/watchlist/12 [204 No Content, 217B, 3ms]
+  ✓  status is 204
+
+↳ Register with an email that exists (409)
+  POST http://localhost:8080/v1/auth/register [409 Conflict, 334B, 3ms]
+  ✓  status is 409
+  ✓  error code is CONFLICT
+
+↳ Register with a username that exists (409)
+  POST http://localhost:8080/v1/auth/register [409 Conflict, 331B, 4ms]
+  ✓  status is 409
+  ✓  error code is CONFLICT
+
+↳ Register with invalid fields (422)
+  POST http://localhost:8080/v1/auth/register [422 Unprocessable Entity, 569B, 2ms]
+  ✓  status is 422
+  ✓  error code is VALIDATION_FAILED
+
+↳ Login as sam for a second token (200)
+  POST http://localhost:8080/v1/auth/login [200 OK, 420B, 175ms]
+  ✓  status is 200
+
+↳ Logout with that token (204)
+  POST http://localhost:8080/v1/auth/logout [204 No Content, 217B, 4ms]
+  ✓  status is 204
+
+↳ Reuse the token after logout (401)
+  GET http://localhost:8080/v1/auth/me [401 Unauthorized, 351B, 3ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Logout again with the dead token (401)
+  POST http://localhost:8080/v1/auth/logout [401 Unauthorized, 351B, 2ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Sam's other token still works (200)
+  GET http://localhost:8080/v1/auth/me [200 OK, 280B, 3ms]
+  ✓  status is 200
+
+↳ Rate limit: wrong login 1 of 5 (401)
+  POST http://localhost:8080/v1/auth/login [401 Unauthorized, 352B, 164ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Rate limit: wrong login 2 of 5 (401)
+  POST http://localhost:8080/v1/auth/login [401 Unauthorized, 352B, 163ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Rate limit: wrong login 3 of 5 (401)
+  POST http://localhost:8080/v1/auth/login [401 Unauthorized, 352B, 162ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Rate limit: wrong login 4 of 5 (401)
+  POST http://localhost:8080/v1/auth/login [401 Unauthorized, 352B, 162ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Rate limit: wrong login 5 of 5 (401)
+  POST http://localhost:8080/v1/auth/login [401 Unauthorized, 352B, 162ms]
+  ✓  status is 401
+  ✓  error code is UNAUTHORIZED
+
+↳ Rate limit: the sixth attempt (429 + Retry-After)
+  POST http://localhost:8080/v1/auth/login [429 Too Many Requests, 372B, 3ms]
+  ✓  status is 429
+  ✓  error code is RATE_LIMITED
+  ✓  Retry-After is a positive number of seconds
+
+❏ 9. Cleanup
+↳ DELETE test movie (204)
+  DELETE http://localhost:8080/v1/movies/12 [204 No Content, 217B, 4ms]
+  ✓  status is 204
+
+↳ GET deleted movie (404)
+  GET http://localhost:8080/v1/movies/12 [404 Not Found, 321B, 2ms]
+  ✓  status is 404
+
+↳ DELETE unknown movie (404)
+  DELETE http://localhost:8080/v1/movies/9999 [404 Not Found, 323B, 3ms]
+  ✓  status is 404
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │               101 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                97 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                98 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │               176 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 3s                                         │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 19.3kB (approx)                           │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 21ms [min: 2ms, max: 176ms, s.d.: 50ms] │
+└────────────────────────────────────────────────────────────────┘

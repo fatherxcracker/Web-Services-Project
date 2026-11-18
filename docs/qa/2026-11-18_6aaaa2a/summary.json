@@ -1,0 +1,199 @@
+{
+    "date": "2026-11-18",
+    "tester": "Deven Shah-Phan",
+    "environment": {
+        "commit": "6aaaa2ad71662b6450c0053146a3103e07f16944",
+        "branch": "qa-run-evidence",
+        "subject": "Merge pull request #107 from fatherxcracker/qa-evidence",
+        "dirty": false
+    },
+    "suites": [
+        {
+            "key": "baseline",
+            "label": "Baseline: seed data, Build 1 GETs",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 0.5,
+            "summary": "10 passed, 0 failed",
+            "files": [
+                "qa_baseline.txt"
+            ],
+            "command": "'php' 'tests/qa_baseline.php'",
+            "reason": null
+        },
+        {
+            "key": "consumer",
+            "label": "PHP consumer (sections 1-8)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 2.5,
+            "summary": "131 passed, 0 failed",
+            "files": [
+                "consumer.txt"
+            ],
+            "command": "php bin/consumer.php",
+            "reason": null
+        },
+        {
+            "key": "sql",
+            "label": "SQL row checks (after consumer, after contract)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 0.1,
+            "summary": "14 passed, 0 failed",
+            "files": [
+                "sql_row_checks.txt"
+            ],
+            "command": "php tests/sql_checks.php --compare seed_snapshot.json",
+            "reason": null
+        },
+        {
+            "key": "newman_b1",
+            "label": "Newman: Build 1 GETs only",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 0.3,
+            "summary": "3 requests, 7 assertions, 0 failed",
+            "files": [
+                "newman_build1.txt",
+                "newman_build1_report.json"
+            ],
+            "command": "newman run docs/CineCritique.postman_collection.json --folder '1. Build 1 regression (item GET, list GET)' --color off --reporters cli,json --reporter-json-export '/Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/docs/qa/2026-11-18_6aaaa2a/newman_build1_report.json'",
+            "reason": null
+        },
+        {
+            "key": "newman",
+            "label": "Newman: whole collection",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 3.3,
+            "summary": "101 requests, 176 assertions, 0 failed",
+            "files": [
+                "newman.txt",
+                "newman_report.json"
+            ],
+            "command": "newman run docs/CineCritique.postman_collection.json --color off --reporters cli,json --reporter-json-export '/Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/docs/qa/2026-11-18_6aaaa2a/newman_report.json'",
+            "reason": null
+        },
+        {
+            "key": "contract",
+            "label": "Contract check (OpenAPI)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 2.1,
+            "summary": "50 responses match the contract, 0 do not",
+            "files": [
+                "contract_check.txt"
+            ],
+            "command": "'/Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/.venv/bin/python' 'tests/contract_check.py'",
+            "reason": null
+        },
+        {
+            "key": "matrix",
+            "label": "Format matrix (JSON / XML / YAML)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 5.3,
+            "summary": "Wrote /Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/docs/qa/2026-11-18_6aaaa2a/format_matrix/for",
+            "files": [
+                "format_matrix.txt",
+                "format_matrix/format_matrix.md"
+            ],
+            "command": "'/Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/.venv/bin/python' 'tests/format_matrix.py' '--out' '/Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/docs/qa/2026-11-18_6aaaa2a/format_matrix'",
+            "reason": null
+        },
+        {
+            "key": "composite",
+            "label": "Composite check (fake TMDB)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 4.7,
+            "summary": "always returned, TMDB problems reported in tmdb.reason, never longer than about 3 seconds.",
+            "files": [
+                "composite_check.txt"
+            ],
+            "command": "'php' 'tests/composite_check.php'",
+            "reason": null
+        },
+        {
+            "key": "rollback",
+            "label": "Rollback check (forced failures)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 1.8,
+            "summary": "42 passed, 0 failed",
+            "files": [
+                "rollback_check.txt",
+                "rollback_check.md"
+            ],
+            "command": "'php' 'tests/rollback_check.php' '--evidence=/Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/docs/qa/2026-11-18_6aaaa2a/rollback_check.md'",
+            "reason": null
+        },
+        {
+            "key": "concurrency",
+            "label": "Concurrency check (parallel requests)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 4.6,
+            "summary": "61 passed, 0 failed",
+            "files": [
+                "concurrency_check.txt"
+            ],
+            "command": "'php' 'tests/concurrency_check.php'",
+            "reason": null
+        },
+        {
+            "key": "edge",
+            "label": "Edge checks (empty database, database down)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 0.4,
+            "summary": "12 passed, 0 failed",
+            "files": [
+                "edge_checks.txt"
+            ],
+            "command": "'php' 'tests/edge_checks.php'",
+            "reason": null
+        },
+        {
+            "key": "migration",
+            "label": "Migration check (002 and 003 twice)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 0.2,
+            "summary": "21 passed, 0 failed",
+            "files": [
+                "migration_check.txt"
+            ],
+            "command": "'php' 'tests/migration_check.php'",
+            "reason": null
+        },
+        {
+            "key": "pages",
+            "label": "Browser workflow (pages + dashboard)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 5.8,
+            "summary": "31 passed, 0 failed",
+            "files": [
+                "pages_workflow.txt",
+                "screenshots/"
+            ],
+            "command": "'/Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/.venv/bin/python' 'tests/pages_workflow.py' '--screenshots' '/Users/devenshah-phan/Web-Service-Proj/Web-Services-Project/docs/qa/2026-11-18_6aaaa2a/screenshots'",
+            "reason": null
+        },
+        {
+            "key": "logcheck",
+            "label": "Safe-logging check (logs/app.log)",
+            "status": "PASS",
+            "exit": 0,
+            "seconds": 0.1,
+            "summary": "RESULT: clean, nothing sensitive found",
+            "files": [
+                "log_check.txt"
+            ],
+            "command": "'php' 'tests/log_check.php'",
+            "reason": null
+        }
+    ]
+}

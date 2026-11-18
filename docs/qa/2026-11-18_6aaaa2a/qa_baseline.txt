@@ -1,0 +1,19 @@
+CineCritique QA baseline -> http://localhost:8080
+
+== regression on the seed data ==
+  [PASS] REG-01  GET /v1/movies/1 -> 200 Star Wars
+  [PASS] REG-02  GET /v1/movies/9999 -> 404 NOT_FOUND, requestId matches X-Request-Id
+  [PASS] REG-03  GET /v1/movies -> 200, totalItems 11
+
+== every Build 1 GET still works ==
+  [PASS] GET /v1/movies/{id} for the 11 seed titles: 11 of 11 are 200 with id, title, releaseYear and averageRating
+  [PASS] following links.next through the whole list (3 per page) reaches all 11 of 11 titles, none twice
+  [PASS] page /movies.html -> 200
+  [PASS] page /movie.html?id=1 -> 200
+  [PASS] page /login.html -> 200
+
+== SEC-04: a wrong password and an unknown email look the same ==
+  [PASS] wrong password -> 401, unknown email -> 401
+  [PASS] same code and message: "Invalid email or password"
+
+10 passed, 0 failed
