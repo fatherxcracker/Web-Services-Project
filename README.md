@@ -74,7 +74,8 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── CineCritique.postman_collection.json  # Postman/Newman tests
 │   ├── evidence/            # saved test results
 │   ├── BUILD1_HANDOFF.md    # Build 1 checks
-│   └── BUILD2_HANDOFF.md    # Build 2 requirement -> evidence, what moves to Build 3
+│   ├── BUILD2_HANDOFF.md    # Build 2 requirement -> evidence, what moves to Build 3
+│   └── BUILD3_HANDOFF.md    # Build 3 release: requirement -> evidence, limitations, the build-3 tag
 ├── public/                  # web root
 │   ├── index.php            # Slim entry point + routes
 │   ├── movies.html          # movie list page
@@ -231,7 +232,7 @@ on macOS/Linux use `cp` instead of `copy`.
 | `POST /v1/auth/register`, `login`, `logout`, `GET /v1/auth/me` | Build 3 |
 | JSON, XML and YAML responses; JSON and XML request bodies | Build 2 (JSON/XML), Build 3 (YAML out, XML in) |
 
-The full list is in [docs/openapi.yaml](docs/openapi.yaml). Build 1 checks and the relational model are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md), Build 2 in [docs/BUILD2_HANDOFF.md](docs/BUILD2_HANDOFF.md). Roles, ownership and the access table are in [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md).
+The full list is in [docs/openapi.yaml](docs/openapi.yaml). Build 1 checks and the relational model are in [docs/BUILD1_HANDOFF.md](docs/BUILD1_HANDOFF.md), Build 2 in [docs/BUILD2_HANDOFF.md](docs/BUILD2_HANDOFF.md), and the Build 3 release in [docs/BUILD3_HANDOFF.md](docs/BUILD3_HANDOFF.md). Roles, ownership and the access table are in [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md).
 
 ### Database: migration and reseed
 
