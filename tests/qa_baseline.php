@@ -92,6 +92,10 @@ foreach (['/movies.html', '/movie.html?id=1', '/login.html'] as $page) {
 echo "\n== SEC-04: a wrong password and an unknown email look the same ==\n";
 $wrong = call('POST', '/v1/auth/login', ['email' => 'sam@example.com', 'password' => 'not-his-password']);
 $unknown = call('POST', '/v1/auth/login', ['email' => 'ghost-' . bin2hex(random_bytes(4)) . '@example.com', 'password' => 'not-his-password']);
+if ($wrong['status'] === 429 || $unknown['status'] === 429) {
+    echo "  NOTE: the login rate limit is active (too many failed logins from this machine or for this email in the last 15 minutes).\n"
+        . "        Not a bug in the answers: run php bin/db-reset.php, or wait 15 minutes, then run this again.\n";
+}
 check($wrong['status'] === 401 && $unknown['status'] === 401, "wrong password -> {$wrong['status']}, unknown email -> {$unknown['status']}");
 check(($wrong['json']['error']['message'] ?? 'a') === ($unknown['json']['error']['message'] ?? 'b') && ($wrong['json']['error']['code'] ?? 'a') === ($unknown['json']['error']['code'] ?? 'b'),
     'same code and message: "' . ($wrong['json']['error']['message'] ?? '?') . '"');

@@ -67,6 +67,7 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── openapi.yaml         # API specification
 │   ├── FORMATS.md           # JSON/XML/YAML content negotiation
 │   ├── SECURITY_PLAN.md     # roles, ownership, public/private routes, login (Build 3)
+│   ├── DEPLOYMENT.md        # production checklist and Apache steps
 │   ├── QA_PLAN.md           # Build 3 test plan
 │   ├── qa/                  # manual test sheet; each QA run saves its evidence here
 │   ├── CineCritique.postman_collection.json  # Postman/Newman tests
@@ -488,6 +489,17 @@ php tests/composite_check.php
 | slow | waits 6 s | `unavailable`, `timeout` after about 3 s |
 
 Every scenario must return **200 with our own movie and reviews**. Only the `tmdb` part changes, and no request waits longer than about 3 seconds. The script prints a table plus the matching `logs/app.log` line for each one, and ends with `11 of 11 scenarios behaved as expected` (exit code 0). It needs a `TMDB_API_KEY` in `config.local.php`; any value works, because the fake ignores it.
+
+## Deployment readiness
+
+The API is not published on a public host for Build 3; what makes a deployment safe is written and checked instead: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has the production checklist (`display_errors`, CORS origins, HTTPS, database password, token expiry, Apache routing) and the step-by-step. `public/.htaccess` routes Apache to `public/index.php` and passes the `Authorization` header on; `.htaccess` in the project root is for hosts that cannot change the DocumentRoot.
+
+```bat
+php bin/deploy-check.php --local                          :: your settings (drop --local to see what a real site needs)
+php bin/deploy-check.php --url=https://HOST --login=EMAIL:PASSWORD    :: smoke tests against a running site
+```
+
+Every line is PASS, WARN or FAIL; exit code 1 if anything failed.
 
 ## QA run (evidence for the QA report)
 

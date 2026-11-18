@@ -1,0 +1,12 @@
+# Only for hosting where the Apache DocumentRoot is the PROJECT folder and cannot be moved to public/.
+# It sends every request into public/, so Database/, src/, vendor/, logs/, bin/ and .git can never be downloaded.
+# Best practice is still DocumentRoot = public/ (docs/DEPLOYMENT.md); then this file is not used.
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^$ public/ [L]
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
