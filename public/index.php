@@ -134,14 +134,14 @@ $app->delete('/v1/movies/{id:[0-9]+}', [$controller, 'delete']);      // Admin
 // composite: our movie + latest reviews + live TMDB data in one response
 $app->get('/v1/movies/{id:[0-9]+}/details', [$details, 'show']);      // Public
 
-// reviews (Lab 6 Part 4)
+// reviews
 $app->get('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'list']);      // Public
 $app->post('/v1/movies/{id:[0-9]+}/reviews', [$reviews, 'create']);   // User (author = token)
 $app->get('/v1/reviews/{id:[0-9]+}', [$reviews, 'show']);             // Public
 $app->put('/v1/reviews/{id:[0-9]+}', [$reviews, 'update']);           // Owner
 $app->delete('/v1/reviews/{id:[0-9]+}', [$reviews, 'delete']);        // Owner or Admin
 
-// watchlist (Lab 6 Part 4)
+// watchlist
 $app->get('/v1/users/{userId:[0-9]+}/watchlist', [$watchlist, 'list']);                          // Owner or Admin
 $app->post('/v1/users/{userId:[0-9]+}/watchlist', [$watchlist, 'add']);                          // Owner
 $app->get('/v1/users/{userId:[0-9]+}/watchlist/{movieId:[0-9]+}', [$watchlist, 'show']);         // Owner or Admin

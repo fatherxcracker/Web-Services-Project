@@ -47,7 +47,10 @@ class ContentNegotiationMiddleware implements MiddlewareInterface
             $contentType = strtolower($request->getHeaderLine('Content-Type'));
 
             if (str_contains($contentType, 'application/xml') || str_contains($contentType, 'text/xml')) {
-                $json = json_encode((object) XmlDecoder::decode($body), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                $json = json_encode(
+                    (object) XmlDecoder::decode($body),
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+                );
                 $request = $request
                     ->withBody($this->streams->createStream($json))
                     ->withHeader('Content-Type', 'application/json');
