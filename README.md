@@ -2,9 +2,9 @@
 
 ## 1. Project Title & Description
 
-**CineCritique** is a web-based movie platform inspired by services such as IMDb, designed to give users an interactive way to discover, rate, and discuss movies. Users will be able to create accounts, write and rate movie reviews, create and manage personal watchlists, and explore information about different films.
+**CineCritique** is a movie and series review platform inspired by services such as IMDb. It is a REST API (PHP 8, Slim 4, MariaDB) with two web clients. Visitors can browse, filter and sort movies and series and read reviews. Registered users can log in, write one rated review per title (1 to 10), edit or delete their own reviews, and keep a personal watchlist (planned, watching, watched).
 
-The platform will also include a user progression system where users can gain privileges and unlock additional features as they become more active, particularly by contributing reviews and ratings. The project aims to create an engaging community-driven experience while providing a reliable and centralized system for storing and managing movie and user information. The backend will be connected to a relational database and designed with maintainability, scalability, and ease of use in mind.
+Users have a level from 1 to 3. Level 3 users are **curators**, who can add and edit movies. **Admins** can also delete movies and any review. Levels and the admin role are set in the database. Movie pages add live data from [TMDB](https://www.themoviedb.org/) (poster, cast, rating), and still work when TMDB is down. The API answers in JSON, XML or YAML.
 
 ## 2. Team Members
 
@@ -18,7 +18,7 @@ The platform will also include a user progression system where users can gain pr
 - **PHP** — Backend programming language
 - **MariaDB** — Relational database management system
 - **REST API** — Communication between clients and the web service
-- **JSON** — Data format for API requests and responses
+- **JSON, XML, YAML** — Response formats (chosen with the `Accept` header); request bodies in JSON or XML
 - **HTML5** — Web page structure
 - **CSS3** — Styling and layout
 - **JavaScript** — Client-side functionality and API integration
@@ -28,6 +28,8 @@ The platform will also include a user progression system where users can gain pr
 - **Git** — Version control
 - **GitHub** — Source code hosting and collaboration
 - **OpenAPI** — API specification and documentation
+- **TMDB API** — External movie data (posters, cast, ratings)
+- **Postman / Newman, Python (openapi-core, Playwright)** — API, contract and browser tests
 
 ## 4. API Documentation
 
@@ -37,14 +39,7 @@ The complete API specification can be found here:
 
 [OpenAPI Documentation](docs/openapi.yaml)
 
-The `docs/` directory contains the project's API specification:
-
-```
-docs/
-└── openapi.yaml
-```
-
-The OpenAPI file describes the available endpoints, request parameters, request and response formats, and HTTP status codes.
+The OpenAPI file (version `1.3.0-build3`, 25 routes under `/v1`) describes the available endpoints, request parameters, request and response formats, and HTTP status codes. The other documents in `docs/` are listed under [Project Structure](#project-structure).
 
 ## Project Structure
 
@@ -54,7 +49,11 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── consumer.php         # PHP client that tests the API over HTTP
 │   ├── db-reset.php         # rebuild the database: schema.sql + seed.sql (deletes data)
 │   ├── tmdb-import.php      # import popular titles from TMDB
-│   └── tmdb-check.php       # look up one title on TMDB
+│   ├── tmdb-check.php       # look up one title on TMDB
+│   ├── qa-run.php           # runs every automated QA suite and saves the evidence
+│   ├── deploy-check.php     # production settings check and smoke tests
+│   ├── sql.php              # read-only SQL (SELECT only) for showing rows in the demo
+│   └── demo-env.sh          # short curl helpers for the demo
 ├── Database/
 │   ├── config.example.php   # every private setting; copy to config.local.php (git-ignored)
 │   ├── config.local.php     # your settings (you create it; never committed)
@@ -70,16 +69,25 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── DEMO_SCRIPT.md       # the Build 3 demonstration, step by step
 │   ├── DEPLOYMENT.md        # production checklist and Apache steps
 │   ├── QA_PLAN.md           # Build 3 test plan
+│   ├── TRANSACTIONS.md      # what runs in a transaction and what is safe to retry
+│   ├── SECURITY_TESTS.md    # how to run the access-table security tests
+│   ├── CONSUMER_WORKFLOWS.md # how the clients handle each status code
+│   ├── PEER_TESTING.md      # guide for the peer QA testers
 │   ├── qa/                  # manual test sheet; each QA run saves its evidence here
-│   ├── CineCritique.postman_collection.json  # Postman/Newman tests
+│   ├── CineCritique.postman_collection.json       # Postman/Newman tests
+│   ├── CineCritique.demo.postman_collection.json  # the demo, request by request
+│   ├── CineCritique.qa.postman_collection.json    # QA plan checks, labelled by test ID
 │   ├── evidence/            # saved test results
 │   ├── BUILD1_HANDOFF.md    # Build 1 checks
 │   ├── BUILD2_HANDOFF.md    # Build 2 requirement -> evidence, what moves to Build 3
 │   └── BUILD3_HANDOFF.md    # Build 3 release: requirement -> evidence, limitations, the build-3 tag
 ├── public/                  # web root
 │   ├── index.php            # Slim entry point + routes
+│   ├── .htaccess            # Apache routing to index.php
 │   ├── movies.html          # movie list page
 │   ├── movie.html           # single movie page
+│   ├── login.html           # log in
+│   ├── watchlist.html       # your watchlist
 │   └── assets/              # app.js, app.css
 ├── src/
 │   ├── Controllers/         # movies, movie details, reviews, watchlist, auth
@@ -106,7 +114,10 @@ The OpenAPI file describes the available endpoints, request parameters, request 
 │   ├── pages_workflow.py    # a browser (Playwright) drives the web pages and the dashboard: allowed and denied workflow
 │   ├── requirements-browser.txt # Python packages for pages_workflow.py
 │   ├── requirements.txt     # Python packages for the contract check and the format matrix
+│   ├── qa_baseline.php, edge_checks.php, migration_check.php, sql_checks.php # single QA checks (see "QA run")
 │   └── fake-tmdb/router.php # TEST DOUBLE: fake TMDB server with fixture data
+├── logs/                    # app.log (created automatically, not committed)
+├── .htaccess                # for hosts that cannot point the DocumentRoot at public/
 ├── composer.json            # dependencies + scripts: start, client, reset-db
 ├── composer.lock            # exact package versions
 └── README.md
@@ -228,7 +239,7 @@ on macOS/Linux use `cp` instead of `copy`.
 | `GET /v1/movies`, `GET /v1/movies/{id}` | Build 1 |
 | `GET /v1/movies/{id}/details` | Build 2: movie + latest reviews + live TMDB data |
 | `POST`/`PUT`/`DELETE /v1/movies` | Build 2; Build 3: curators add and edit, admins delete |
-| Reviews and watchlists (also `/v1/me/watchlist`) | Lab 6 Part 4; Build 3: owner checks |
+| Reviews and watchlists (also `/v1/me/watchlist`) | Build 2; Build 3: owner checks |
 | `POST /v1/auth/register`, `login`, `logout`, `GET /v1/auth/me` | Build 3 |
 | JSON, XML and YAML responses; JSON and XML request bodies | Build 2 (JSON/XML), Build 3 (YAML out, XML in) |
 
@@ -496,6 +507,8 @@ Every scenario must return **200 with our own movie and reviews**. Only the `tmd
 
 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) is the 15-minute demonstration, step by step, with the commands to type, the real answers to expect and a fallback for each part. It starts from a fresh clone of the `build-3` tag. Helpers: `source bin/demo-env.sh` (short `tok`, `pp`, `rid` commands for curl) and `php bin/sql.php "SELECT ..."` (read-only SQL, for showing database rows on any machine).
 
+To do the demo in Postman instead of curl, import `docs/CineCritique.demo.postman_collection.json` (the requests in demo order). `docs/CineCritique.qa.postman_collection.json` has the Postman checks of `docs/QA_PLAN.md`, named by test ID.
+
 ## Deployment readiness
 
 The API is not published on a public host for Build 3; what makes a deployment safe is written and checked instead: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has the production checklist (`display_errors`, CORS origins, HTTPS, database password, token expiry, Apache routing) and the step-by-step. `public/.htaccess` routes Apache to `public/index.php` and passes the `Authorization` header on; `.htaccess` in the project root is for hosts that cannot change the DocumentRoot.
@@ -578,14 +591,10 @@ This checks that the list returns **200** with an empty list (not a 404) when th
    - In phpMyAdmin, click `cinecritique_test`, go to **Operations** and click **Drop the database**.
    - Open http://localhost:8080/v1/movies. It should still show `"totalItems":11`, which shows the real database was not changed.
 
-## API
-
-The service provides RESTful endpoints that allow clients to interact with the application's data.
-
-For detailed endpoint definitions, parameters, request bodies, responses, and status codes, see:
-
-[OpenAPI Specification](docs/openapi.yaml)
-
 ## License
 
-This project was created for educational purposes.
+This project was created for educational purposes (course 420-511-VA, Web Services).
+
+Third-party packages installed by Composer keep their own licences: Slim, slim/psr7, composer/ca-bundle and the PSR packages are MIT; nikic/fast-route is BSD-3-Clause (see `composer.lock`). Bootstrap 5 (CDN) is MIT.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Movie data and images from TMDB belong to their owners.
