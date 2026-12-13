@@ -33,7 +33,7 @@ class ReviewController
 
         $query = $request->getQueryParams();
 
-        // 1. Pagination: clamp to safe values (same rules as Lab 6)
+        // 1. Pagination: clamp to safe values (same rules as the movie list)
         $page = min(max(1, (int) ($query['page'] ?? 1)), self::MAX_PAGE);
         $limit = (int) ($query['limit'] ?? self::DEFAULT_LIMIT);
         if ($limit < 1) {
